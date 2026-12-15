@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
 import { Check, Download, HelpCircle, ImagePlus, Link2, MoreVertical, Plus, Trash2, Upload } from 'lucide-react';
 import { authFetch } from '../../lib/firebase';
-import type { Locale } from '../../shared/types';
+import type { Locale, ThemeMode } from '../../shared/types';
 import {
   Alert,
   Button,
   DataTable,
+  DatePicker,
   Dialog,
   DropdownMenu,
   EmptyState,
@@ -19,6 +20,7 @@ import {
   useToast,
   type DataColumn,
 } from '../../components/ui';
+import { ReportsAnalyticsCharts } from './AdminAnalyticsCharts';
 
 export function AdminContentPanel({ locale }: { locale: Locale }) {
   const { notify } = useToast();
@@ -895,21 +897,40 @@ export function AdminStaffPanel() {
   );
 }
 
-export function AdminSettingsReportsPanel() {
+export function AdminSettingsReportsPanel({
+  locale = 'en',
+  theme = 'light',
+}: {
+  locale?: Locale;
+  theme?: ThemeMode;
+}) {
   const { notify } = useToast();
   const [subTab, setSubTab] = useState('reports');
   const [hotel, setHotel] = useState<any | null>(null);
   const [sot, setSot] = useState<any[]>([]);
   const [reports, setReports] = useState<any | null>(null);
+  const [startDate, setStartDate] = useState(() => {
+    const d = new Date();
+    d.setUTCDate(d.getUTCDate() - 30);
+    return d.toISOString().slice(0, 10);
+  });
+  const [endDate, setEndDate] = useState(() => {
+    const d = new Date();
+    d.setUTCDate(d.getUTCDate() + 30);
+    return d.toISOString().slice(0, 10);
+  });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
-  const load = async () => {
+  const load = async (sDate = startDate, eDate = endDate) => {
     setLoading(true);
     try {
+      const qs = new URLSearchParams();
+      if (sDate) qs.set('startDate', sDate);
+      if (eDate) qs.set('endDate', eDate);
       const [sRes, repRes] = await Promise.all([
         authFetch('/api/v1/admin/settings'),
-        authFetch('/api/v1/admin/reports'),
+        authFetch(`/api/v1/admin/reports?${qs.toString()}`),
       ]);
       const [sData, repData] = await Promise.all([sRes.json(), repRes.json()]);
       setHotel(sData.hotel || null);
@@ -966,38 +987,52 @@ export function AdminSettingsReportsPanel() {
   };
 
   const downloadReportCsv = async () => {
-    const res = await authFetch('/api/v1/admin/reports?format=csv');
+    const qs = new URLSearchParams({ format: 'csv' });
+    if (startDate) qs.set('startDate', startDate);
+    if (endDate) qs.set('endDate', endDate);
+    const res = await authFetch(`/api/v1/admin/reports?${qs.toString()}`);
     const csv = await res.text();
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'new-midtown-room-performance.csv';
+    a.download = `new-midtown-room-performance-${startDate || 'all'}-to-${endDate || 'all'}.csv`;
     a.click();
     URL.revokeObjectURL(url);
-    notify({ tone: 'info', title: 'Revenue Report Downloaded' });
+    notify({ tone: 'info', title: locale === 'ar' ? 'تم تنزيل تقرير الإيرادات' : 'Revenue Report Downloaded' });
   };
 
   const reportColumns: DataColumn<any>[] = [
     {
       key: 'category',
-      header: 'Room Category',
-      sortValue: (rp) => rp.nameEn,
-      render: (rp) => <span className="font-medium">{rp.nameEn}</span>,
+      header: locale === 'ar' ? 'فئة الغرفة' : 'Room Category',
+      sortValue: (rp) => (locale === 'ar' ? rp.nameAr : rp.nameEn),
+      render: (rp) => <span className="font-medium">{locale === 'ar' ? rp.nameAr : rp.nameEn}</span>,
     },
     {
       key: 'bookings',
-      header: 'Bookings',
+      header: locale === 'ar' ? 'الحجوزات' : 'Bookings',
       align: 'end',
       sortValue: (rp) => rp.bookingsCount,
       render: (rp) => <span className="font-mono-tabular">{rp.bookingsCount}</span>,
     },
     {
+      key: 'nightsSold',
+      header: locale === 'ar' ? 'الليالي المباعة' : 'Nights Sold',
+      align: 'end',
+      sortValue: (rp) => rp.nightsSold ?? 0,
+      render: (rp) => <span className="font-mono-tabular">{rp.nightsSold ?? 0}</span>,
+    },
+    {
       key: 'revenue',
-      header: 'Gross Room Revenue',
+      header: locale === 'ar' ? 'إجمالي الإيراد' : 'Gross Room Revenue',
       align: 'end',
       sortValue: (rp) => Number(rp.revenue || 0),
-      render: (rp) => <span className="font-mono-tabular">{rp.revenue}</span>,
+      render: (rp) => (
+        <span className="font-mono-tabular">
+          {rp.revenue} {reports?.currency || hotel?.defaultCurrency || 'USD'}
+        </span>
+      ),
     },
   ];
 
@@ -1043,14 +1078,111 @@ export function AdminSettingsReportsPanel() {
       />
 
       {subTab === 'reports' && (
-        <div className="space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="font-display text-xl font-semibold">Room Performance & Revenue Report</h2>
-            <Button size="sm" onClick={downloadReportCsv}>
-              <Download className="h-3.5 w-3.5" />
-              <span>Export CSV</span>
-            </Button>
+        <div className="space-y-6">
+          <div className="flex flex-wrap items-end justify-between gap-4 rounded-xl border border-stone-200 bg-white p-5 dark:border-stone-800 dark:bg-[#1C1917]">
+            <div>
+              <h2 className="font-display text-xl font-semibold">
+                {locale === 'ar'
+                  ? 'تقارير الأداء والإيرادات المالية'
+                  : 'Room Performance & Revenue Analytics'}
+              </h2>
+              <p className="mt-0.5 text-xs text-stone-500">
+                {locale === 'ar'
+                  ? 'تصفية حسب تاريخ الوصول لتحديث الرسوم البيانية وتصدير CSV.'
+                  : 'Filter by check-in window to update charts and export room category CSV.'}
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-end gap-3">
+              <div className="w-40">
+                <Field label={locale === 'ar' ? 'من تاريخ' : 'From Date'}>
+                  <DatePicker
+                    locale={locale}
+                    value={startDate}
+                    onChange={setStartDate}
+                  />
+                </Field>
+              </div>
+              <div className="w-40">
+                <Field label={locale === 'ar' ? 'إلى تاريخ' : 'To Date'}>
+                  <DatePicker
+                    locale={locale}
+                    value={endDate}
+                    onChange={setEndDate}
+                  />
+                </Field>
+              </div>
+              <Button variant="outline" size="sm" onClick={() => void load(startDate, endDate)}>
+                {locale === 'ar' ? 'تحديث التقرير' : 'Apply Range'}
+              </Button>
+              <Button size="sm" onClick={downloadReportCsv}>
+                <Download className="h-3.5 w-3.5" />
+                <span>{locale === 'ar' ? 'تصدير CSV' : 'Export CSV'}</span>
+              </Button>
+            </div>
           </div>
+
+          {reports?.summary && (
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+              <div className="rounded-xl border border-stone-200 bg-white p-4 dark:border-stone-800 dark:bg-[#1C1917]">
+                <p className="text-xs text-stone-500">
+                  {locale === 'ar' ? 'إجمالي الحجوزات' : 'Range Bookings'}
+                </p>
+                <p className="font-mono-tabular mt-1 text-2xl font-semibold">
+                  {reports.summary.totalBookings}
+                </p>
+                <p className="font-mono-tabular mt-1 text-[11px] text-stone-500">
+                  {reports.summary.activeBookings} active · {reports.summary.cancelledBookings} cancelled
+                </p>
+              </div>
+              <div className="rounded-xl border border-stone-200 bg-white p-4 dark:border-stone-800 dark:bg-[#1C1917]">
+                <p className="text-xs text-stone-500">
+                  {locale === 'ar' ? 'إجمالي الإيراد' : 'Gross Revenue'}
+                </p>
+                <p className="font-mono-tabular mt-1 text-2xl font-semibold">
+                  {reports.summary.totalRevenue} {reports.currency || hotel?.defaultCurrency || 'USD'}
+                </p>
+                <p className="font-mono-tabular mt-1 text-[11px] text-stone-500">
+                  {reports.summary.totalSoldNights ?? 0} {locale === 'ar' ? 'ليلة مباعة' : 'nights sold'}
+                </p>
+              </div>
+              <div className="rounded-xl border border-stone-200 bg-white p-4 dark:border-stone-800 dark:bg-[#1C1917]">
+                <p className="text-xs text-stone-500">
+                  {locale === 'ar' ? 'متوسط السعر اليومي' : 'Average Daily Rate'}
+                </p>
+                <p className="font-mono-tabular mt-1 text-2xl font-semibold">
+                  {reports.summary.adr !== null
+                    ? `${reports.summary.adr} ${reports.currency || hotel?.defaultCurrency || 'USD'}`
+                    : '—'}
+                </p>
+                <p className="mt-1 text-[11px] text-stone-500">
+                  {locale === 'ar' ? 'من الغرف المسعرة' : 'Across priced stays'}
+                </p>
+              </div>
+              <div className="rounded-xl border border-stone-200 bg-white p-4 dark:border-stone-800 dark:bg-[#1C1917]">
+                <p className="text-xs text-stone-500">
+                  {locale === 'ar' ? 'نسبة الإلغاء' : 'Cancellation Rate'}
+                </p>
+                <p className="font-mono-tabular mt-1 text-2xl font-semibold">
+                  {reports.summary.cancellationRate}%
+                </p>
+                <p className="mt-1 text-[11px] text-stone-500">
+                  {locale === 'ar' ? 'ضمن النطاق الزمني' : 'Selected window'}
+                </p>
+              </div>
+            </div>
+          )}
+
+          {!loading && reports && (
+            <ReportsAnalyticsCharts
+              locale={locale}
+              theme={theme}
+              currency={reports.currency || hotel?.defaultCurrency || 'USD'}
+              roomPerformance={reports.roomPerformance || []}
+              dailyBreakdown={reports.dailyBreakdown || []}
+            />
+          )}
+
           <DataTable
             data={reports?.roomPerformance || []}
             columns={reportColumns}

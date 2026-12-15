@@ -107,14 +107,22 @@ adminRouter.get('/me', (req: AuthRequest, res) => {
   res.json({ user: req.staffUser });
 });
 
-// 2. Dashboard Overview KPIs (strictly derived from PostgreSQL)
-adminRouter.get('/overview', requirePermission('dashboard:read'), async (_req, res) => {
+// 2. Dashboard Overview KPIs & Detailed Analytics (strictly derived from PostgreSQL)
+adminRouter.get('/overview', requirePermission('dashboard:read'), async (req, res) => {
   try {
-    const today = new Date().toISOString().slice(0, 10);
+    const rangeParam = typeof req.query.range === 'string' ? req.query.range : '14d';
+    const todayDate = new Date();
+    const today = todayDate.toISOString().slice(0, 10);
+
     const [hotel] = await db.select().from(hotels).limit(1);
     const allRooms = await db.select().from(rooms).where(eq(rooms.hotelId, hotel.id));
     const activeRooms = allRooms.filter((r) => r.status !== 'archived');
     const usableRooms = activeRooms.filter((r) => r.status !== 'out_of_service');
+    const allRoomTypes = await db
+      .select()
+      .from(roomTypes)
+      .where(eq(roomTypes.hotelId, hotel.id))
+      .orderBy(asc(roomTypes.displayOrder));
 
     const allBookings = await db
       .select({
@@ -125,6 +133,9 @@ adminRouter.get('/overview', requirePermission('dashboard:read'), async (_req, r
       .from(bookings)
       .innerJoin(guests, eq(bookings.guestId, guests.id))
       .orderBy(desc(bookings.createdAt));
+
+    const allBookingRooms = await db.select().from(bookingRooms);
+    const bookingById = new Map(allBookings.map((b) => [b.booking.id, b.booking]));
 
     const todaysArrivals = allBookings.filter(
       (b) => b.booking.checkInDate === today && b.booking.status !== 'cancelled',
@@ -169,6 +180,148 @@ adminRouter.get('/overview', requirePermission('dashboard:read'), async (_req, r
         ? Number((totalRevenue / totalUsable).toFixed(2))
         : null;
 
+    // Build daily analytics series according to selected horizon
+    let startOffset = -9;
+    let totalDays = 14;
+    if (rangeParam === 'upcoming14d') {
+      startOffset = 0;
+      totalDays = 14;
+    } else if (rangeParam === '30d') {
+      startOffset = -20;
+      totalDays = 30;
+    }
+
+    const dailySeries: Array<{
+      date: string;
+      label: string;
+      bookings: number;
+      checkIns: number;
+      checkOuts: number;
+      occupiedUnits: number;
+      occupancyRate: number;
+      revenue: number;
+    }> = [];
+
+    for (let i = 0; i < totalDays; i++) {
+      const d = new Date(todayDate);
+      d.setUTCDate(d.getUTCDate() + startOffset + i);
+      const iso = d.toISOString().slice(0, 10);
+      const label = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+
+      const checkIns = allBookings.filter(
+        (b) => b.booking.checkInDate === iso && b.booking.status !== 'cancelled',
+      ).length;
+      const checkOuts = allBookings.filter(
+        (b) => b.booking.checkOutDate === iso && b.booking.status !== 'cancelled',
+      ).length;
+      const createdOnDay = allBookings.filter(
+        (b) => b.booking.createdAt.toISOString().slice(0, 10) === iso,
+      ).length;
+
+      let occupiedUnits = 0;
+      let dayRevenue = 0;
+      for (const { booking } of allBookings) {
+        if (booking.status === 'cancelled' || booking.status === 'no_show' || booking.status === 'expired') {
+          continue;
+        }
+        if (booking.checkInDate <= iso && iso < booking.checkOutDate) {
+          if (ACTIVE_BOOKING_STATUSES.includes(booking.status as any) || booking.status === 'checked_out') {
+            occupiedUnits += booking.roomsCount;
+          }
+          if (booking.totalAmount !== null) {
+            dayRevenue += Number(booking.totalAmount) / Math.max(1, booking.nights);
+          }
+        }
+      }
+
+      dailySeries.push({
+        date: iso,
+        label,
+        bookings: Math.max(checkIns, createdOnDay),
+        checkIns,
+        checkOuts,
+        occupiedUnits,
+        occupancyRate: totalUsable > 0 ? Math.min(100, Number(((occupiedUnits / totalUsable) * 100).toFixed(1))) : 0,
+        revenue: Number(dayRevenue.toFixed(2)),
+      });
+    }
+
+    // Status distribution
+    const statusMap = new Map<string, { status: string; count: number; revenue: number }>();
+    for (const { booking } of allBookings) {
+      const cur = statusMap.get(booking.status) || { status: booking.status, count: 0, revenue: 0 };
+      cur.count += 1;
+      if (booking.totalAmount !== null && booking.status !== 'cancelled') {
+        cur.revenue = Number((cur.revenue + Number(booking.totalAmount)).toFixed(2));
+      }
+      statusMap.set(booking.status, cur);
+    }
+    const statusBreakdown = Array.from(statusMap.values());
+
+    // Source distribution
+    const sourceMap = new Map<string, { source: string; count: number; revenue: number }>();
+    for (const { booking } of allBookings) {
+      const src = booking.sourceChannel || 'direct_web';
+      const cur = sourceMap.get(src) || { source: src, count: 0, revenue: 0 };
+      cur.count += 1;
+      if (booking.totalAmount !== null && booking.status !== 'cancelled') {
+        cur.revenue = Number((cur.revenue + Number(booking.totalAmount)).toFixed(2));
+      }
+      sourceMap.set(src, cur);
+    }
+    const sourceBreakdown = Array.from(sourceMap.values());
+
+    // Room-type revenue & nights breakdown
+    const roomTypeBreakdown = allRoomTypes.map((rt) => {
+      const unitsCount = usableRooms.filter((r) => r.roomTypeId === rt.id).length;
+      const matchingAllocs = allBookingRooms.filter((br) => br.roomTypeId === rt.id);
+      let bookingsCount = 0;
+      let nightsSold = 0;
+      let rtRevenue = 0;
+      for (const alloc of matchingAllocs) {
+        const bk = bookingById.get(alloc.bookingId);
+        if (!bk || bk.status === 'cancelled') continue;
+        bookingsCount += 1;
+        nightsSold += bk.nights;
+        if (alloc.subtotalSnapshot !== null) {
+          rtRevenue += Number(alloc.subtotalSnapshot);
+        } else if (bk.totalAmount !== null) {
+          rtRevenue += Number(bk.totalAmount) / Math.max(1, bk.roomsCount);
+        }
+      }
+      return {
+        roomTypeId: rt.id,
+        slug: rt.slug,
+        nameEn: rt.nameEn,
+        nameAr: rt.nameAr,
+        unitsCount,
+        bookingsCount,
+        nightsSold,
+        revenue: Number(rtRevenue.toFixed(2)),
+        baseRate: rt.baseRate !== null ? Number(rt.baseRate) : null,
+      };
+    });
+
+    // Operational pulse counters
+    const upcomingLimit = new Date(todayDate);
+    upcomingLimit.setUTCDate(upcomingLimit.getUTCDate() + 7);
+    const upcomingIso = upcomingLimit.toISOString().slice(0, 10);
+
+    const upcomingBookings = allBookings.filter(
+      (b) =>
+        b.booking.status !== 'cancelled' &&
+        b.booking.checkInDate >= today &&
+        b.booking.checkInDate <= upcomingIso,
+    );
+    const upcoming7dArrivals = upcomingBookings.length;
+    const projected7dRevenue = Number(
+      upcomingBookings.reduce((s, b) => s + Number(b.booking.totalAmount || 0), 0).toFixed(2),
+    );
+    const avgLengthOfStay =
+      allBookings.length > 0
+        ? Number((allBookings.reduce((s, b) => s + b.booking.nights, 0) / allBookings.length).toFixed(1))
+        : 0;
+
     const housekeepingSummary = {
       clean: activeRooms.filter((r) => r.housekeepingStatus === 'clean').length,
       dirty: activeRooms.filter((r) => r.housekeepingStatus === 'dirty').length,
@@ -176,10 +329,18 @@ adminRouter.get('/overview', requirePermission('dashboard:read'), async (_req, r
       maintenance: activeRooms.filter((r) => r.housekeepingStatus === 'maintenance').length,
     };
 
-    const unreadMessages = await db
-      .select({ count: sql<number>`count(*)::int` })
-      .from(contactMessages)
-      .where(eq(contactMessages.status, 'new'));
+    const [unreadMessages, pendingReviews, guestTotals, refundTotals] = await Promise.all([
+      db
+        .select({ count: sql<number>`count(*)::int` })
+        .from(contactMessages)
+        .where(eq(contactMessages.status, 'new')),
+      db
+        .select({ count: sql<number>`count(*)::int` })
+        .from(reviews)
+        .where(eq(reviews.isApproved, false)),
+      db.select({ count: sql<number>`count(*)::int` }).from(guests),
+      db.select({ total: sql<string>`coalesce(sum(${refunds.amount}), 0)::text` }).from(refunds),
+    ]);
 
     res.json({
       kpis: {
@@ -197,6 +358,21 @@ adminRouter.get('/overview', requirePermission('dashboard:read'), async (_req, r
         adr,
         revpar,
         unreadContactMessages: unreadMessages[0]?.count ?? 0,
+      },
+      analytics: {
+        range: rangeParam,
+        dailySeries,
+        statusBreakdown,
+        sourceBreakdown,
+        roomTypeBreakdown,
+        pulse: {
+          avgLengthOfStay,
+          pendingReviewsCount: pendingReviews[0]?.count ?? 0,
+          totalGuestsCount: guestTotals[0]?.count ?? 0,
+          totalRefunded: Number(Number(refundTotals[0]?.total || 0).toFixed(2)),
+          upcoming7dArrivals,
+          projected7dRevenue,
+        },
       },
       housekeepingSummary,
       arrivalsList: todaysArrivals.slice(0, 10),
@@ -1252,39 +1428,91 @@ adminRouter.patch('/settings', requirePermission('settings:write'), async (req: 
 // 11. Operational & Financial Reports + CSV
 adminRouter.get('/reports', requirePermission('reports:read'), async (req, res) => {
   try {
-    const startDate = typeof req.query.startDate === 'string' ? req.query.startDate : '2020-01-01';
-    const endDate = typeof req.query.endDate === 'string' ? req.query.endDate : '2099-12-31';
+    const startDate = typeof req.query.startDate === 'string' && req.query.startDate ? req.query.startDate : '2020-01-01';
+    const endDate = typeof req.query.endDate === 'string' && req.query.endDate ? req.query.endDate : '2099-12-31';
 
+    const [hotel] = await db.select().from(hotels).limit(1);
     const rangeBookings = await db
       .select()
       .from(bookings)
-      .where(and(gte(bookings.checkInDate, startDate), lte(bookings.checkInDate, endDate)));
+      .where(and(gte(bookings.checkInDate, startDate), lte(bookings.checkInDate, endDate)))
+      .orderBy(asc(bookings.checkInDate));
 
-    const roomPerf = await db
-      .select({
-        roomTypeId: roomTypes.id,
-        nameEn: roomTypes.nameEn,
-        nameAr: roomTypes.nameAr,
-        bookingsCount: sql<number>`count(${bookingRooms.id})::int`,
-        revenue: sql<string>`coalesce(sum(${bookingRooms.subtotalSnapshot}), 0)::text`,
-      })
-      .from(roomTypes)
-      .leftJoin(bookingRooms, eq(roomTypes.id, bookingRooms.roomTypeId))
-      .groupBy(roomTypes.id, roomTypes.nameEn, roomTypes.nameAr)
-      .orderBy(desc(sql`count(${bookingRooms.id})`));
+    const allRoomTypes = await db.select().from(roomTypes).orderBy(asc(roomTypes.displayOrder));
+    const rangeBookingIds = rangeBookings.map((b) => b.id);
+    const allocRows =
+      rangeBookingIds.length > 0
+        ? await db.select().from(bookingRooms).where(inArray(bookingRooms.bookingId, rangeBookingIds))
+        : [];
+    const rangeBookingMap = new Map(rangeBookings.map((b) => [b.id, b]));
+
+    const roomPerf = allRoomTypes.map((rt) => {
+      const matched = allocRows.filter((a) => a.roomTypeId === rt.id);
+      let bookingsCount = 0;
+      let nightsSold = 0;
+      let grossRevenue = 0;
+      for (const a of matched) {
+        const bk = rangeBookingMap.get(a.bookingId);
+        if (!bk || bk.status === 'cancelled') continue;
+        bookingsCount += 1;
+        nightsSold += bk.nights;
+        if (a.subtotalSnapshot !== null) {
+          grossRevenue += Number(a.subtotalSnapshot);
+        } else if (bk.totalAmount !== null) {
+          grossRevenue += Number(bk.totalAmount) / Math.max(1, bk.roomsCount);
+        }
+      }
+      return {
+        roomTypeId: rt.id,
+        nameEn: rt.nameEn,
+        nameAr: rt.nameAr,
+        bookingsCount,
+        nightsSold,
+        revenue: grossRevenue.toFixed(2),
+      };
+    });
 
     const totalBookings = rangeBookings.length;
     const cancelledCount = rangeBookings.filter((b) => b.status === 'cancelled').length;
     const activeCount = totalBookings - cancelledCount;
-    const revenue = rangeBookings
-      .filter((b) => b.status !== 'cancelled' && b.totalAmount !== null)
-      .reduce((s, b) => s + Number(b.totalAmount || 0), 0);
+    const revenueBookings = rangeBookings.filter(
+      (b) => b.status !== 'cancelled' && b.totalAmount !== null,
+    );
+    const revenue = revenueBookings.reduce((s, b) => s + Number(b.totalAmount || 0), 0);
+    const totalSoldNights = revenueBookings.reduce((s, b) => s + b.nights * b.roomsCount, 0);
+    const adr = totalSoldNights > 0 ? Number((revenue / totalSoldNights).toFixed(2)) : null;
+
+    // Group by month & check-in date for Recharts report trend visualizations
+    const monthMap = new Map<string, { period: string; bookings: number; cancelled: number; revenue: number; nights: number }>();
+    const dayMap = new Map<string, { date: string; bookings: number; revenue: number; nights: number }>();
+
+    for (const bk of rangeBookings) {
+      const monthKey = bk.checkInDate.slice(0, 7);
+      const mEntry = monthMap.get(monthKey) || { period: monthKey, bookings: 0, cancelled: 0, revenue: 0, nights: 0 };
+      mEntry.bookings += 1;
+      if (bk.status === 'cancelled') {
+        mEntry.cancelled += 1;
+      } else {
+        mEntry.nights += bk.nights * bk.roomsCount;
+        mEntry.revenue = Number((mEntry.revenue + Number(bk.totalAmount || 0)).toFixed(2));
+      }
+      monthMap.set(monthKey, mEntry);
+
+      const dKey = bk.checkInDate;
+      const dEntry = dayMap.get(dKey) || { date: dKey, bookings: 0, revenue: 0, nights: 0 };
+      if (bk.status !== 'cancelled') {
+        dEntry.bookings += 1;
+        dEntry.nights += bk.nights * bk.roomsCount;
+        dEntry.revenue = Number((dEntry.revenue + Number(bk.totalAmount || 0)).toFixed(2));
+      }
+      dayMap.set(dKey, dEntry);
+    }
 
     if (req.query.format === 'csv') {
-      const headers = ['Room Type', 'Bookings Count', 'Gross Room Revenue'];
+      const headers = ['Room Type', 'Bookings Count', 'Nights Sold', 'Gross Room Revenue'];
       const lines = [
         headers.map(sanitizeCsvCell).join(','),
-        ...roomPerf.map((r) => [r.nameEn, r.bookingsCount, r.revenue].map(sanitizeCsvCell).join(',')),
+        ...roomPerf.map((r) => [r.nameEn, r.bookingsCount, r.nightsSold, r.revenue].map(sanitizeCsvCell).join(',')),
       ];
       res.setHeader('Content-Type', 'text/csv; charset=utf-8');
       res.setHeader('Content-Disposition', 'attachment; filename="new-midtown-room-performance.csv"');
@@ -1293,14 +1521,19 @@ adminRouter.get('/reports', requirePermission('reports:read'), async (req, res) 
     }
 
     res.json({
+      currency: hotel.defaultCurrency,
       summary: {
         totalBookings,
         activeBookings: activeCount,
         cancelledBookings: cancelledCount,
         cancellationRate: totalBookings > 0 ? Number(((cancelledCount / totalBookings) * 100).toFixed(1)) : 0,
         totalRevenue: Number(revenue.toFixed(2)),
+        totalSoldNights,
+        adr,
       },
       roomPerformance: roomPerf,
+      monthlyTrend: Array.from(monthMap.values()),
+      dailyBreakdown: Array.from(dayMap.values()),
     });
   } catch (err) {
     console.error('Reports error:', err);

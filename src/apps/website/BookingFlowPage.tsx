@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
 import { addDays, format } from 'date-fns';
+import { AnimatePresence, motion } from 'motion/react';
 import { Check, Copy, Info, Printer, ShieldCheck } from 'lucide-react';
 import type { AvailabilityOption, Locale, RoomTypeItem } from '../../shared/types';
 import { formatMoney, formatNumberLocale, UI_COPY } from '../../shared/i18n';
 import { BookingWidget } from './BookingWidget';
 import { ArchitecturalFrame } from '../../components/ArchitecturalFrame';
+import { EDITORIAL_EASE, StaggerGrid, StaggerItem } from '../../components/MotionPrimitives';
 import {
   Alert,
   Button,
@@ -460,12 +462,19 @@ export function BookingFlowPage({
         )}
       </div>
 
-      {confirmation && (
-        <Alert
-          tone="success"
-          title={locale === 'ar' ? 'تم استلام طلب الحجز بنجاح' : 'Reservation Recorded'}
-          className="mt-8"
-        >
+      <AnimatePresence>
+        {confirmation && (
+          <motion.div
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            transition={{ duration: 0.25, ease: EDITORIAL_EASE }}
+          >
+            <Alert
+              tone="success"
+              title={locale === 'ar' ? 'تم استلام طلب الحجز بنجاح' : 'Reservation Recorded'}
+              className="mt-8"
+            >
           <p>
             {locale === 'ar'
               ? 'احتفظ بالرقم المرجعي التالي لمتابعة حجزك أو التواصل مع مكتب الاستقبال.'
@@ -496,7 +505,9 @@ export function BookingFlowPage({
               : t.ratePendingOwner}
           </p>
         </Alert>
-      )}
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {availError && (
         <Alert tone="error" className="mt-6">
@@ -523,15 +534,16 @@ export function BookingFlowPage({
         </div>
       ) : (
         <div className="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-12">
-          <div className="space-y-4 lg:col-span-7">
+          <StaggerGrid className="space-y-4 lg:col-span-7">
             {options.map((opt) => {
               const catalogItem = roomsCatalog.find((r) => r.id === opt.roomTypeId);
               const primaryImg = catalogItem?.images?.[0] || null;
               const isSelected = selectedRoomTypeId === opt.roomTypeId;
 
               return (
-                <div
+                <StaggerItem
                   key={opt.roomTypeId}
+                  hoverLift
                   className={`grid grid-cols-1 overflow-hidden rounded-xl border bg-white transition-colors dark:bg-[#1C1917] sm:grid-cols-12 ${
                     isSelected
                       ? 'border-[#8F6235] dark:border-[#C89B68]'
@@ -605,10 +617,10 @@ export function BookingFlowPage({
                       </Button>
                     </div>
                   </div>
-                </div>
+                </StaggerItem>
               );
             })}
-          </div>
+          </StaggerGrid>
 
           <div className="lg:col-span-5">
             <div className="sticky top-24 rounded-xl border border-stone-200 bg-white p-6 dark:border-stone-800 dark:bg-[#1C1917]">

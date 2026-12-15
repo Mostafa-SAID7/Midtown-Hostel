@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { AnimatePresence } from 'motion/react';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import {
   BarChart3,
@@ -43,6 +44,9 @@ import {
   AdminSettingsReportsPanel,
   AdminStaffPanel,
 } from './AdminCmsMediaPanels';
+import { OverviewAnalyticsSection } from './AdminAnalyticsCharts';
+import { PWAInstallButton } from '../../pwa/PWAControls';
+import { PageTransition, StaggerGrid, StaggerItem } from '../../components/MotionPrimitives';
 
 type AdminTab =
   | 'overview'
@@ -77,6 +81,7 @@ export function AdminDashboard({
 
   const [activeTab, setActiveTab] = useState<AdminTab>('overview');
   const [overviewSubTab, setOverviewSubTab] = useState('recent');
+  const [overviewRange, setOverviewRange] = useState<'14d' | 'upcoming14d' | '30d'>('14d');
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [overview, setOverview] = useState<any | null>(null);
   const [overviewLoading, setOverviewLoading] = useState(false);
@@ -107,7 +112,7 @@ export function AdminDashboard({
     if (!staffProfile || activeTab !== 'overview') return;
     let active = true;
     setOverviewLoading(true);
-    authFetch('/api/v1/admin/overview')
+    authFetch(`/api/v1/admin/overview?range=${overviewRange}`)
       .then((r) => r.json())
       .then((d) => {
         if (active) setOverview(d);
@@ -118,7 +123,7 @@ export function AdminDashboard({
     return () => {
       active = false;
     };
-  }, [staffProfile, activeTab]);
+  }, [staffProfile, activeTab, overviewRange]);
 
   const handleLogin = async () => {
     setAuthError(null);
@@ -216,20 +221,23 @@ export function AdminDashboard({
         })}
       </nav>
 
-      <div className="border-t border-stone-200 p-4 text-xs dark:border-stone-800">
+      <div className="space-y-2 border-t border-stone-200 p-4 text-xs dark:border-stone-800">
         <p className="truncate font-semibold">{staffProfile.fullName || staffProfile.email}</p>
         <p className="truncate text-stone-500">
           {locale === 'ar' ? staffProfile.roleNameAr : staffProfile.roleNameEn}
         </p>
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={() => void logOut()}
-          className="mt-2 px-0 text-stone-600 hover:bg-transparent hover:text-red-700 dark:text-stone-400"
-        >
-          <LogOut className="h-3.5 w-3.5" />
-          <span>{locale === 'ar' ? 'تسجيل الخروج' : 'Sign Out'}</span>
-        </Button>
+        <div className="flex flex-wrap items-center gap-2 pt-1">
+          <PWAInstallButton locale={locale} compact />
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => void logOut()}
+            className="px-0 text-stone-600 hover:bg-transparent hover:text-red-700 dark:text-stone-400"
+          >
+            <LogOut className="h-3.5 w-3.5" />
+            <span>{locale === 'ar' ? 'تسجيل الخروج' : 'Sign Out'}</span>
+          </Button>
+        </div>
       </div>
     </div>
   );
@@ -326,6 +334,7 @@ export function AdminDashboard({
           </div>
 
           <div className="flex items-center gap-2.5 text-xs">
+            <PWAInstallButton locale={locale} compact />
             <DropdownMenu
               align="end"
               ariaLabel="Quick workspace actions"
@@ -366,157 +375,184 @@ export function AdminDashboard({
         </header>
 
         <main className="flex-1 p-6">
-          {activeTab === 'overview' && (
-            <div className="space-y-8">
-              {overviewLoading || !kpis ? (
-                <div className="space-y-6">
-                  <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-                    {Array.from({ length: 4 }).map((_, i) => (
-                      <Skeleton key={i} className="h-28 w-full rounded-xl" />
-                    ))}
-                  </div>
-                  <Skeleton className="h-44 w-full rounded-xl" />
+          <AnimatePresence mode="wait">
+            <PageTransition routeKey={activeTab}>
+              {activeTab === 'overview' && (
+                <div className="space-y-8">
+                  {overviewLoading || !kpis ? (
+                    <div className="space-y-6">
+                      <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+                        {Array.from({ length: 4 }).map((_, i) => (
+                          <Skeleton key={i} className="h-28 w-full rounded-xl" />
+                        ))}
+                      </div>
+                      <Skeleton className="h-44 w-full rounded-xl" />
+                    </div>
+                  ) : (
+                    <>
+                      <StaggerGrid className="grid grid-cols-2 gap-4 md:grid-cols-4">
+                        <StaggerItem hoverLift className="rounded-xl border border-stone-200 bg-white p-4 dark:border-stone-800 dark:bg-[#1C1917]">
+                          <p className="text-xs text-stone-500">
+                            {locale === 'ar' ? 'نسبة الإشغال' : 'Occupancy Rate'}
+                          </p>
+                          <p className="font-mono-tabular mt-1 text-2xl font-semibold">{kpis.occupancyRate}%</p>
+                          <p className="font-mono-tabular mt-1 text-[11px] text-stone-500">
+                            {kpis.availableRooms} / {kpis.totalUsableRooms}{' '}
+                            {locale === 'ar' ? 'غرفة متاحة اليوم' : 'rooms free today'}
+                          </p>
+                        </StaggerItem>
+                        <StaggerItem hoverLift className="rounded-xl border border-stone-200 bg-white p-4 dark:border-stone-800 dark:bg-[#1C1917]">
+                          <p className="text-xs text-stone-500">
+                            {locale === 'ar' ? 'وصول / مغادرة اليوم' : 'Today Arrivals / Departures'}
+                          </p>
+                          <p className="font-mono-tabular mt-1 text-2xl font-semibold">
+                            {kpis.todaysArrivals} / {kpis.todaysDepartures}
+                          </p>
+                          <p className="font-mono-tabular mt-1 text-[11px] text-stone-500">
+                            {kpis.pendingReservations}{' '}
+                            {locale === 'ar' ? 'بانتظار التأكيد' : 'pending confirmation'}
+                          </p>
+                        </StaggerItem>
+                        <StaggerItem hoverLift className="rounded-xl border border-stone-200 bg-white p-4 dark:border-stone-800 dark:bg-[#1C1917]">
+                          <div className="flex items-center gap-1.5 text-xs text-stone-500">
+                            <span>{locale === 'ar' ? 'الإيراد المسجل' : 'Recorded Revenue'}</span>
+                            <Tooltip content="Calculated strictly from non-cancelled bookings with configured rates.">
+                              <HelpCircle className="h-3.5 w-3.5" />
+                            </Tooltip>
+                          </div>
+                          <p className="font-mono-tabular mt-1 text-2xl font-semibold">
+                            {kpis.totalRevenue} {kpis.currency}
+                          </p>
+                          <p className="font-mono-tabular mt-1 text-[11px] text-stone-500">
+                            ADR: {kpis.adr !== null ? `${kpis.adr} ${kpis.currency}` : 'Pending rates'}
+                            {kpis.revpar !== null ? ` · RevPAR: ${kpis.revpar}` : ''}
+                          </p>
+                        </StaggerItem>
+                        <StaggerItem hoverLift className="rounded-xl border border-stone-200 bg-white p-4 dark:border-stone-800 dark:bg-[#1C1917]">
+                          <p className="text-xs text-stone-500">
+                            {locale === 'ar' ? 'إجمالي الحجوزات' : 'Total Bookings'}
+                          </p>
+                          <p className="font-mono-tabular mt-1 text-2xl font-semibold">{kpis.totalBookings}</p>
+                          <p className="font-mono-tabular mt-1 text-[11px] text-stone-500">
+                            {locale === 'ar' ? 'مؤكد' : 'Confirmed'}: {kpis.confirmedReservations} ·{' '}
+                            {locale === 'ar' ? 'ملغي' : 'Cancelled'}: {kpis.cancelledReservations}
+                          </p>
+                        </StaggerItem>
+                      </StaggerGrid>
+
+                      {/* Detailed Booking Statistics & Revenue Charts (Recharts) */}
+                      {overview?.analytics && (
+                        <OverviewAnalyticsSection
+                          locale={locale}
+                          theme={theme}
+                          currency={kpis.currency}
+                          range={overviewRange}
+                          onChangeRange={setOverviewRange}
+                          analytics={overview.analytics}
+                          onQuickNavigate={(tab) => setActiveTab(tab)}
+                        />
+                      )}
+
+                      {/* Housekeeping Readiness Bar */}
+                      <div className="rounded-xl border border-stone-200 bg-white p-6 dark:border-stone-800 dark:bg-[#1C1917]">
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                          <h2 className="font-display text-lg font-semibold">Housekeeping & Room Readiness</h2>
+                          <Button variant="outline" size="sm" onClick={() => setActiveTab('rooms')}>
+                            Manage Units
+                          </Button>
+                        </div>
+                        <div className="mt-4 grid grid-cols-2 gap-4 text-xs sm:grid-cols-4">
+                          <div>
+                            <p className="text-stone-500">Clean</p>
+                            <p className="font-mono-tabular text-xl font-semibold text-emerald-700 dark:text-emerald-400">
+                              {overview.housekeepingSummary.clean}
+                            </p>
+                          </div>
+                          <div>
+                            <p className="text-stone-500">Dirty</p>
+                            <p className="font-mono-tabular text-xl font-semibold text-amber-700 dark:text-amber-400">
+                              {overview.housekeepingSummary.dirty}
+                            </p>
+                          </div>
+                          <div>
+                            <p className="text-stone-500">Inspecting</p>
+                            <p className="font-mono-tabular text-xl font-semibold">
+                              {overview.housekeepingSummary.inspecting}
+                            </p>
+                          </div>
+                          <div>
+                            <p className="text-stone-500">Maintenance</p>
+                            <p className="font-mono-tabular text-xl font-semibold text-red-700 dark:text-red-400">
+                              {overview.housekeepingSummary.maintenance}
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Front Desk Live Queue Tabs + DataTable */}
+                      <div className="space-y-4">
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                          <Tabs
+                            activeId={overviewSubTab}
+                            onChange={setOverviewSubTab}
+                            items={[
+                              {
+                                id: 'recent',
+                                label: 'Recent Bookings',
+                                badge: overview.recentBookings?.length || 0,
+                              },
+                              {
+                                id: 'arrivals',
+                                label: "Today's Arrivals",
+                                badge: overview.arrivalsList?.length || 0,
+                              },
+                              {
+                                id: 'departures',
+                                label: "Today's Departures",
+                                badge: overview.departuresList?.length || 0,
+                              },
+                            ]}
+                          />
+                          <Button variant="ghost" size="sm" onClick={() => setActiveTab('bookings')}>
+                            Open Full Reservations Console →
+                          </Button>
+                        </div>
+
+                        <DataTable
+                          data={
+                            overviewSubTab === 'arrivals'
+                              ? overview.arrivalsList || []
+                              : overviewSubTab === 'departures'
+                                ? overview.departuresList || []
+                                : overview.recentBookings || []
+                          }
+                          columns={overviewBookingColumns}
+                          rowKey={(row) => row.booking.id}
+                          pageSize={8}
+                          emptyTitle="No activity in this queue"
+                          emptyDescription="Reservations scheduled for today will populate automatically."
+                        />
+                      </div>
+
+                      {/* Integration Status */}
+                      <Alert tone="info" title="External Channel Manager & Payment Status">
+                        {overview.integrations?.channelManager?.message}
+                      </Alert>
+                    </>
+                  )}
                 </div>
-              ) : (
-                <>
-                  <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-                    <div className="rounded-xl border border-stone-200 bg-white p-4 dark:border-stone-800 dark:bg-[#1C1917]">
-                      <p className="text-xs text-stone-500">Occupancy Rate</p>
-                      <p className="font-mono-tabular mt-1 text-2xl font-semibold">{kpis.occupancyRate}%</p>
-                      <p className="font-mono-tabular mt-1 text-[11px] text-stone-500">
-                        {kpis.availableRooms} / {kpis.totalUsableRooms} rooms free today
-                      </p>
-                    </div>
-                    <div className="rounded-xl border border-stone-200 bg-white p-4 dark:border-stone-800 dark:bg-[#1C1917]">
-                      <p className="text-xs text-stone-500">Today Arrivals / Departures</p>
-                      <p className="font-mono-tabular mt-1 text-2xl font-semibold">
-                        {kpis.todaysArrivals} / {kpis.todaysDepartures}
-                      </p>
-                      <p className="font-mono-tabular mt-1 text-[11px] text-stone-500">
-                        {kpis.pendingReservations} pending confirmation
-                      </p>
-                    </div>
-                    <div className="rounded-xl border border-stone-200 bg-white p-4 dark:border-stone-800 dark:bg-[#1C1917]">
-                      <div className="flex items-center gap-1.5 text-xs text-stone-500">
-                        <span>Recorded Revenue</span>
-                        <Tooltip content="Calculated strictly from non-cancelled bookings with configured rates.">
-                          <HelpCircle className="h-3.5 w-3.5" />
-                        </Tooltip>
-                      </div>
-                      <p className="font-mono-tabular mt-1 text-2xl font-semibold">
-                        {kpis.totalRevenue} {kpis.currency}
-                      </p>
-                      <p className="font-mono-tabular mt-1 text-[11px] text-stone-500">
-                        ADR: {kpis.adr !== null ? `${kpis.adr} ${kpis.currency}` : 'Pending rates'}
-                      </p>
-                    </div>
-                    <div className="rounded-xl border border-stone-200 bg-white p-4 dark:border-stone-800 dark:bg-[#1C1917]">
-                      <p className="text-xs text-stone-500">Total Bookings</p>
-                      <p className="font-mono-tabular mt-1 text-2xl font-semibold">{kpis.totalBookings}</p>
-                      <p className="font-mono-tabular mt-1 text-[11px] text-stone-500">
-                        Confirmed: {kpis.confirmedReservations} · Cancelled: {kpis.cancelledReservations}
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Housekeeping Readiness Bar */}
-                  <div className="rounded-xl border border-stone-200 bg-white p-6 dark:border-stone-800 dark:bg-[#1C1917]">
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                      <h2 className="font-display text-lg font-semibold">Housekeeping & Room Readiness</h2>
-                      <Button variant="outline" size="sm" onClick={() => setActiveTab('rooms')}>
-                        Manage Units
-                      </Button>
-                    </div>
-                    <div className="mt-4 grid grid-cols-2 gap-4 text-xs sm:grid-cols-4">
-                      <div>
-                        <p className="text-stone-500">Clean</p>
-                        <p className="font-mono-tabular text-xl font-semibold text-emerald-700 dark:text-emerald-400">
-                          {overview.housekeepingSummary.clean}
-                        </p>
-                      </div>
-                      <div>
-                        <p className="text-stone-500">Dirty</p>
-                        <p className="font-mono-tabular text-xl font-semibold text-amber-700 dark:text-amber-400">
-                          {overview.housekeepingSummary.dirty}
-                        </p>
-                      </div>
-                      <div>
-                        <p className="text-stone-500">Inspecting</p>
-                        <p className="font-mono-tabular text-xl font-semibold">
-                          {overview.housekeepingSummary.inspecting}
-                        </p>
-                      </div>
-                      <div>
-                        <p className="text-stone-500">Maintenance</p>
-                        <p className="font-mono-tabular text-xl font-semibold text-red-700 dark:text-red-400">
-                          {overview.housekeepingSummary.maintenance}
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Front Desk Live Queue Tabs + DataTable */}
-                  <div className="space-y-4">
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                      <Tabs
-                        activeId={overviewSubTab}
-                        onChange={setOverviewSubTab}
-                        items={[
-                          {
-                            id: 'recent',
-                            label: 'Recent Bookings',
-                            badge: overview.recentBookings?.length || 0,
-                          },
-                          {
-                            id: 'arrivals',
-                            label: "Today's Arrivals",
-                            badge: overview.arrivalsList?.length || 0,
-                          },
-                          {
-                            id: 'departures',
-                            label: "Today's Departures",
-                            badge: overview.departuresList?.length || 0,
-                          },
-                        ]}
-                      />
-                      <Button variant="ghost" size="sm" onClick={() => setActiveTab('bookings')}>
-                        Open Full Reservations Console →
-                      </Button>
-                    </div>
-
-                    <DataTable
-                      data={
-                        overviewSubTab === 'arrivals'
-                          ? overview.arrivalsList || []
-                          : overviewSubTab === 'departures'
-                            ? overview.departuresList || []
-                            : overview.recentBookings || []
-                      }
-                      columns={overviewBookingColumns}
-                      rowKey={(row) => row.booking.id}
-                      pageSize={8}
-                      emptyTitle="No activity in this queue"
-                      emptyDescription="Reservations scheduled for today will populate automatically."
-                    />
-                  </div>
-
-                  {/* Integration Status */}
-                  <Alert tone="info" title="External Channel Manager & Payment Status">
-                    {overview.integrations?.channelManager?.message}
-                  </Alert>
-                </>
               )}
-            </div>
-          )}
 
-          {activeTab === 'bookings' && <AdminBookingsPanel locale={locale} />}
-          {activeTab === 'rooms' && <AdminRoomsPanel locale={locale} />}
-          {activeTab === 'rates' && <AdminRatesPanel locale={locale} />}
-          {activeTab === 'guests' && <AdminGuestsPanel />}
-          {activeTab === 'content' && <AdminContentPanel locale={locale} />}
-          {activeTab === 'media' && <AdminMediaPanel />}
-          {activeTab === 'staff' && <AdminStaffPanel />}
-          {activeTab === 'reports' && <AdminSettingsReportsPanel />}
+              {activeTab === 'bookings' && <AdminBookingsPanel locale={locale} />}
+              {activeTab === 'rooms' && <AdminRoomsPanel locale={locale} />}
+              {activeTab === 'rates' && <AdminRatesPanel locale={locale} />}
+              {activeTab === 'guests' && <AdminGuestsPanel />}
+              {activeTab === 'content' && <AdminContentPanel locale={locale} />}
+              {activeTab === 'media' && <AdminMediaPanel />}
+              {activeTab === 'staff' && <AdminStaffPanel />}
+              {activeTab === 'reports' && <AdminSettingsReportsPanel locale={locale} theme={theme} />}
+            </PageTransition>
+          </AnimatePresence>
         </main>
       </div>
     </div>

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { motion } from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -49,6 +49,14 @@ import {
   PolicyPage,
   ReviewsPage,
 } from './SecondaryPages';
+import {
+  EditorialReveal,
+  PageTransition,
+  StaggerGrid,
+  StaggerItem,
+} from '../../components/MotionPrimitives';
+import { useCookieConsent } from '../../components/CookieConsent';
+import { PWAInstallButton } from '../../pwa/PWAControls';
 import {
   Alert,
   Button,
@@ -101,6 +109,7 @@ export function PublicWebsite({
 }: PublicWebsiteProps) {
   const t = UI_COPY[locale];
   const { notify } = useToast();
+  const { openPreferences } = useCookieConsent();
 
   const [hotel, setHotel] = useState<HotelInfo | null>(null);
   const [facilities, setFacilities] = useState<FacilityItem[]>([]);
@@ -454,6 +463,7 @@ export function PublicWebsite({
             <Button size="sm" onClick={() => go('/book')}>
               {t.bookStay}
             </Button>
+            <PWAInstallButton locale={locale} />
           </div>
         </div>
       </Drawer>
@@ -473,6 +483,7 @@ export function PublicWebsite({
           </div>
 
           <div className="flex items-center gap-4">
+            <PWAInstallButton locale={locale} compact />
             <DropdownMenu
               ariaLabel="Explore property pages"
               trigger={
@@ -538,7 +549,10 @@ export function PublicWebsite({
               <Skeleton className="h-72 rounded-xl" />
             </div>
           </div>
-        ) : routeOnly === '/book' ? (
+        ) : (
+          <AnimatePresence mode="wait">
+            <PageTransition routeKey={`${locale}:${routeOnly}`}>
+              {routeOnly === '/book' ? (
           <BookingFlowPage
             locale={locale}
             roomsCatalog={rooms}
@@ -606,9 +620,13 @@ export function PublicWebsite({
                 onAction={() => setRoomFilter('all')}
               />
             ) : (
-              <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-                {filteredRooms.map(renderRoomCard)}
-              </div>
+              <StaggerGrid className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+                {filteredRooms.map((rm) => (
+                  <StaggerItem key={rm.id} hoverLift className="flex">
+                    {renderRoomCard(rm)}
+                  </StaggerItem>
+                ))}
+              </StaggerGrid>
             )}
           </section>
         ) : routeOnly.startsWith('/rooms/') ? (
@@ -863,25 +881,26 @@ export function PublicWebsite({
 
             {filteredGallery.length > 0 ? (
               <div className="space-y-8">
-                <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+                <StaggerGrid className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
                   {pagedGallery.map((asset) => {
                     const globalIdx = gallery.findIndex((g) => g.id === asset.id);
                     return (
-                      <button
-                        key={asset.id}
-                        type="button"
-                        onClick={() => setLightboxIndex(globalIdx >= 0 ? globalIdx : 0)}
-                        className="group overflow-hidden rounded-xl border border-stone-200 text-start dark:border-stone-800"
-                      >
-                        <ArchitecturalFrame
-                          image={asset}
-                          title={locale === 'ar' ? asset.altAr : asset.altEn}
-                          locale={locale}
-                        />
-                      </button>
+                      <StaggerItem key={asset.id} hoverLift>
+                        <button
+                          type="button"
+                          onClick={() => setLightboxIndex(globalIdx >= 0 ? globalIdx : 0)}
+                          className="group block w-full overflow-hidden rounded-xl border border-stone-200 text-start dark:border-stone-800"
+                        >
+                          <ArchitecturalFrame
+                            image={asset}
+                            title={locale === 'ar' ? asset.altAr : asset.altEn}
+                            locale={locale}
+                          />
+                        </button>
+                      </StaggerItem>
                     );
                   })}
-                </div>
+                </StaggerGrid>
                 <div className="overflow-hidden rounded-xl border border-stone-200 bg-white dark:border-stone-800 dark:bg-[#1C1917]">
                   <Pagination
                     page={galleryPage}
@@ -1136,7 +1155,7 @@ export function PublicWebsite({
 
             {/* Featured Rooms */}
             <section className="mx-auto max-w-6xl px-6 py-16">
-              <div className="mb-10 flex flex-wrap items-end justify-between gap-4">
+              <EditorialReveal className="mb-10 flex flex-wrap items-end justify-between gap-4">
                 <div className="max-w-xl space-y-2">
                   <h2 className="font-display text-3xl font-semibold text-stone-900 dark:text-stone-100">
                     {t.featuredRoomsHeading}
@@ -1146,27 +1165,32 @@ export function PublicWebsite({
                 <Button variant="ghost" size="sm" onClick={() => go('/rooms')}>
                   {t.allRooms} ({rooms.length})
                 </Button>
-              </div>
-              <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-4">
-                {rooms.slice(0, 4).map(renderRoomCard)}
-              </div>
+              </EditorialReveal>
+              <StaggerGrid className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-4">
+                {rooms.slice(0, 4).map((rm) => (
+                  <StaggerItem key={rm.id} hoverLift className="flex">
+                    {renderRoomCard(rm)}
+                  </StaggerItem>
+                ))}
+              </StaggerGrid>
             </section>
 
             {/* Facilities */}
             <section className="border-y border-stone-200/80 bg-[#F2EFE9]/60 py-16 dark:border-stone-800/80 dark:bg-[#171411]">
               <div className="mx-auto max-w-6xl px-6">
-                <div className="mb-10 max-w-xl space-y-2">
+                <EditorialReveal className="mb-10 max-w-xl space-y-2">
                   <h2 className="font-display text-3xl font-semibold text-stone-900 dark:text-stone-100">
                     {t.facilitiesHeading}
                   </h2>
                   <p className="text-sm text-stone-600 dark:text-stone-400">{t.facilitiesSub}</p>
-                </div>
-                <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+                </EditorialReveal>
+                <StaggerGrid className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
                   {facilities.map((f) => {
                     const Icon = FACILITY_ICONS[f.iconName] || Building2;
                     return (
-                      <div
+                      <StaggerItem
                         key={f.id}
+                        hoverLift
                         className="rounded-xl border border-stone-200/80 bg-white p-5 dark:border-stone-800 dark:bg-[#1C1917]"
                       >
                         <Icon className="h-5 w-5 text-[#8F6235] dark:text-[#C89B68]" />
@@ -1176,16 +1200,16 @@ export function PublicWebsite({
                         <p className="mt-1 text-xs leading-relaxed text-stone-600 dark:text-stone-400">
                           {locale === 'ar' ? f.descriptionAr : f.descriptionEn}
                         </p>
-                      </div>
+                      </StaggerItem>
                     );
                   })}
-                </div>
+                </StaggerGrid>
               </div>
             </section>
 
             {/* Location & Landmarks */}
             <section className="mx-auto max-w-6xl px-6 py-16">
-              <div className="grid grid-cols-1 gap-10 lg:grid-cols-12">
+              <EditorialReveal className="grid grid-cols-1 gap-10 lg:grid-cols-12">
                 <div className="flex flex-col justify-center space-y-4 lg:col-span-5">
                   <h2 className="font-display text-3xl font-semibold text-stone-900 dark:text-stone-100">
                     {t.locationHeading}
@@ -1226,12 +1250,12 @@ export function PublicWebsite({
                     loading="lazy"
                   />
                 </div>
-              </div>
+              </EditorialReveal>
             </section>
 
             {/* Guest Reviews */}
             <section className="border-t border-stone-200/80 py-16 dark:border-stone-800/80">
-              <div className="mx-auto max-w-6xl px-6">
+              <EditorialReveal className="mx-auto max-w-6xl px-6">
                 <div className="grid grid-cols-1 gap-10 lg:grid-cols-12">
                   <div className="space-y-4 lg:col-span-7">
                     <h2 className="font-display text-3xl font-semibold text-stone-900 dark:text-stone-100">
@@ -1332,9 +1356,12 @@ export function PublicWebsite({
                     </form>
                   </div>
                 </div>
-              </div>
+              </EditorialReveal>
             </section>
           </>
+        )}
+            </PageTransition>
+          </AnimatePresence>
         )}
       </main>
 
@@ -1436,6 +1463,9 @@ export function PublicWebsite({
             </button>
             <button type="button" onClick={() => go('/cancellation')} className="text-start hover:underline">
               {t.cancellationPolicy}
+            </button>
+            <button type="button" onClick={openPreferences} className="text-start hover:underline">
+              {locale === 'ar' ? 'تفضيلات الكوكيز' : 'Cookie Preferences'}
             </button>
             <button
               type="button"

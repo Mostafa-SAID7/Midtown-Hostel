@@ -33,6 +33,11 @@ import type {
 import { formatNumberLocale, UI_COPY } from '../../shared/i18n';
 import { ArchitecturalFrame } from '../../components/ArchitecturalFrame';
 import {
+  EditorialReveal,
+  StaggerGrid,
+  StaggerItem,
+} from '../../components/MotionPrimitives';
+import {
   Accordion,
   Alert,
   Button,
@@ -336,8 +341,8 @@ export function HelpCenterPage({
       </div>
 
       {/* 4 Hospitality Topic Cards */}
-      <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="flex flex-col justify-between rounded-xl border border-stone-200 bg-white p-5 dark:border-stone-800 dark:bg-[#1C1917]">
+      <StaggerGrid className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <StaggerItem hoverLift className="flex flex-col justify-between rounded-xl border border-stone-200 bg-white p-5 dark:border-stone-800 dark:bg-[#1C1917]">
           <div>
             <Clock className="h-5 w-5 text-[#8F6235] dark:text-[#C89B68]" />
             <h2 className="mt-3 font-display text-lg font-semibold">
@@ -352,9 +357,9 @@ export function HelpCenterPage({
           <p className="font-mono-tabular mt-4 text-xs font-medium text-stone-800 dark:text-stone-200">
             {hotel?.checkInTime || '15:00'} · {hotel?.checkOutTime || '11:00'}
           </p>
-        </div>
+        </StaggerItem>
 
-        <div className="flex flex-col justify-between rounded-xl border border-stone-200 bg-white p-5 dark:border-stone-800 dark:bg-[#1C1917]">
+        <StaggerItem hoverLift className="flex flex-col justify-between rounded-xl border border-stone-200 bg-white p-5 dark:border-stone-800 dark:bg-[#1C1917]">
           <div>
             <Luggage className="h-5 w-5 text-[#8F6235] dark:text-[#C89B68]" />
             <h2 className="mt-3 font-display text-lg font-semibold">
@@ -369,9 +374,9 @@ export function HelpCenterPage({
           <Button variant="ghost" size="sm" onClick={() => go('/experiences')} className="mt-3 w-fit px-0">
             {t.experiencesHeading} →
           </Button>
-        </div>
+        </StaggerItem>
 
-        <div className="flex flex-col justify-between rounded-xl border border-stone-200 bg-white p-5 dark:border-stone-800 dark:bg-[#1C1917]">
+        <StaggerItem hoverLift className="flex flex-col justify-between rounded-xl border border-stone-200 bg-white p-5 dark:border-stone-800 dark:bg-[#1C1917]">
           <div>
             <Plane className="h-5 w-5 text-[#8F6235] dark:text-[#C89B68]" />
             <h2 className="mt-3 font-display text-lg font-semibold">
@@ -386,9 +391,9 @@ export function HelpCenterPage({
           <Button variant="ghost" size="sm" onClick={() => go('/location')} className="mt-3 w-fit px-0">
             {locale === 'ar' ? 'خريطة الوصول' : 'Arrival Guide'} →
           </Button>
-        </div>
+        </StaggerItem>
 
-        <div className="flex flex-col justify-between rounded-xl border border-stone-200 bg-white p-5 dark:border-stone-800 dark:bg-[#1C1917]">
+        <StaggerItem hoverLift className="flex flex-col justify-between rounded-xl border border-stone-200 bg-white p-5 dark:border-stone-800 dark:bg-[#1C1917]">
           <div>
             <FileText className="h-5 w-5 text-[#8F6235] dark:text-[#C89B68]" />
             <h2 className="mt-3 font-display text-lg font-semibold">
@@ -403,8 +408,8 @@ export function HelpCenterPage({
           <Button variant="ghost" size="sm" onClick={() => go('/cancellation')} className="mt-3 w-fit px-0">
             {t.cancellationPolicy} →
           </Button>
-        </div>
-      </div>
+        </StaggerItem>
+      </StaggerGrid>
 
       {/* Main FAQ Explorer + Quick Lookup Sidebar */}
       <div className="mt-10 grid grid-cols-1 gap-8 lg:grid-cols-12">
@@ -603,10 +608,11 @@ export function LocationPage({ locale, hotel, go }: SharedPageProps) {
           </p>
         </div>
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <StaggerGrid className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {VERIFIED_DISTANCES.map((item) => (
-            <div
+            <StaggerItem
               key={item.nameEn}
+              hoverLift
               className="rounded-xl border border-stone-200 bg-white p-5 dark:border-stone-800 dark:bg-[#1C1917]"
             >
               <div className="flex items-center justify-between gap-2">
@@ -621,9 +627,9 @@ export function LocationPage({ locale, hotel, go }: SharedPageProps) {
               <p className="mt-1 text-xs text-stone-600 dark:text-stone-400">
                 {locale === 'ar' ? item.noteAr : item.noteEn}
               </p>
-            </div>
+            </StaggerItem>
           ))}
-        </div>
+        </StaggerGrid>
       </div>
 
       {/* Getting Here Guide */}
@@ -767,42 +773,41 @@ export function ExperiencesPage({
         />
       </div>
 
-      <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+      <StaggerGrid key={cat} className="grid grid-cols-1 gap-6 md:grid-cols-2">
         {items.map((exp, idx) => {
           const photo = cairoPhotos.length > 0 ? cairoPhotos[idx % cairoPhotos.length] : null;
           return (
-            <article
-              key={exp.id}
-              className="grid grid-cols-1 overflow-hidden rounded-xl border border-stone-200 bg-white dark:border-stone-800 dark:bg-[#1C1917] sm:grid-cols-12"
-            >
-              <div className="sm:col-span-5">
-                <ArchitecturalFrame
-                  image={photo}
-                  title={locale === 'ar' ? exp.titleAr : exp.titleEn}
-                  locale={locale}
-                  aspectClass="aspect-[4/3] sm:h-full"
-                />
-              </div>
-              <div className="flex flex-col justify-between p-5 sm:col-span-7">
-                <div>
-                  <p className="text-xs font-medium text-[#8F6235] dark:text-[#C89B68]">
-                    {locale === 'ar' ? exp.badgeAr : exp.badgeEn}
-                  </p>
-                  <h2 className="mt-1 font-display text-xl font-semibold">
-                    {locale === 'ar' ? exp.titleAr : exp.titleEn}
-                  </h2>
-                  <p className="font-mono-tabular mt-1 text-xs text-stone-500">
-                    {locale === 'ar' ? exp.distAr : exp.distEn}
-                  </p>
-                  <p className="mt-3 text-sm leading-relaxed text-stone-600 dark:text-stone-400">
-                    {locale === 'ar' ? exp.descAr : exp.descEn}
-                  </p>
+            <StaggerItem key={exp.id} hoverLift>
+              <article className="grid h-full grid-cols-1 overflow-hidden rounded-xl border border-stone-200 bg-white dark:border-stone-800 dark:bg-[#1C1917] sm:grid-cols-12">
+                <div className="sm:col-span-5">
+                  <ArchitecturalFrame
+                    image={photo}
+                    title={locale === 'ar' ? exp.titleAr : exp.titleEn}
+                    locale={locale}
+                    aspectClass="aspect-[4/3] sm:h-full"
+                  />
                 </div>
-              </div>
-            </article>
+                <div className="flex flex-col justify-between p-5 sm:col-span-7">
+                  <div>
+                    <p className="text-xs font-medium text-[#8F6235] dark:text-[#C89B68]">
+                      {locale === 'ar' ? exp.badgeAr : exp.badgeEn}
+                    </p>
+                    <h2 className="mt-1 font-display text-xl font-semibold">
+                      {locale === 'ar' ? exp.titleAr : exp.titleEn}
+                    </h2>
+                    <p className="font-mono-tabular mt-1 text-xs text-stone-500">
+                      {locale === 'ar' ? exp.distAr : exp.distEn}
+                    </p>
+                    <p className="mt-3 text-sm leading-relaxed text-stone-600 dark:text-stone-400">
+                      {locale === 'ar' ? exp.descAr : exp.descEn}
+                    </p>
+                  </div>
+                </div>
+              </article>
+            </StaggerItem>
           );
         })}
-      </div>
+      </StaggerGrid>
 
       {/* Tour Desk Callout */}
       <div className="flex flex-wrap items-center justify-between gap-6 rounded-xl border border-stone-200 bg-[#F2EFE9]/70 p-6 dark:border-stone-800 dark:bg-[#181512] md:p-8">
@@ -914,12 +919,13 @@ export function FacilitiesPage({
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+      <StaggerGrid key={catTab} className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
         {filtered.map((f) => {
           const Icon = iconMap[f.iconName] || Building2;
           return (
-            <div
+            <StaggerItem
               key={f.id}
+              hoverLift
               className="rounded-xl border border-stone-200 bg-white p-6 dark:border-stone-800 dark:bg-[#1C1917]"
             >
               <Icon className="h-5 w-5 text-[#8F6235] dark:text-[#C89B68]" />
@@ -929,10 +935,10 @@ export function FacilitiesPage({
               <p className="mt-2 text-sm leading-relaxed text-stone-600 dark:text-stone-400">
                 {locale === 'ar' ? f.descriptionAr : f.descriptionEn}
               </p>
-            </div>
+            </StaggerItem>
           );
         })}
-      </div>
+      </StaggerGrid>
 
       {/* Health, Hygiene & Security Standards */}
       <div className="rounded-xl border border-stone-200 bg-[#F2EFE9]/70 p-6 dark:border-stone-800 dark:bg-[#181512] md:p-8">
@@ -1041,10 +1047,11 @@ export function AboutPage({
       </div>
 
       {/* Verified Property Stats */}
-      <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+      <StaggerGrid className="grid grid-cols-2 gap-4 md:grid-cols-4">
         {stats.map((st) => (
-          <div
+          <StaggerItem
             key={st.labelEn}
+            hoverLift
             className="rounded-xl border border-stone-200 bg-white p-5 dark:border-stone-800 dark:bg-[#1C1917]"
           >
             <p className="font-mono-tabular text-2xl font-semibold text-[#8F6235] dark:text-[#C89B68]">
@@ -1053,9 +1060,9 @@ export function AboutPage({
             <p className="mt-1 text-xs text-stone-600 dark:text-stone-400">
               {locale === 'ar' ? st.labelAr : st.labelEn}
             </p>
-          </div>
+          </StaggerItem>
         ))}
-      </div>
+      </StaggerGrid>
 
       {spotlight.length > 0 && (
         <div className="space-y-4">
@@ -1159,10 +1166,11 @@ export function ReviewsPage({
           {filteredReviews.length === 0 ? (
             <Alert tone="info">{t.noReviewsYet}</Alert>
           ) : (
-            <div className="space-y-4">
+            <StaggerGrid className="space-y-4">
               {filteredReviews.map((rev) => (
-                <div
+                <StaggerItem
                   key={rev.id}
+                  hoverLift
                   className="rounded-xl border border-stone-200 bg-white p-5 dark:border-stone-800 dark:bg-[#1C1917]"
                 >
                   <div className="flex items-center justify-between text-xs text-stone-500">
@@ -1182,9 +1190,9 @@ export function ReviewsPage({
                   <p className="mt-2.5 text-sm leading-relaxed text-stone-700 dark:text-stone-300">
                     {locale === 'ar' ? rev.commentAr || rev.commentEn : rev.commentEn || rev.commentAr}
                   </p>
-                </div>
+                </StaggerItem>
               ))}
-            </div>
+            </StaggerGrid>
           )}
         </div>
 
@@ -1316,7 +1324,7 @@ export function PolicyPage({
         </aside>
 
         <article className="space-y-6 lg:col-span-8">
-          <div className="rounded-xl border border-stone-200 bg-white p-8 dark:border-stone-800 dark:bg-[#1C1917]">
+          <EditorialReveal className="rounded-xl border border-stone-200 bg-white p-8 dark:border-stone-800 dark:bg-[#1C1917]">
             <h1 className="font-display text-3xl font-semibold md:text-4xl">
               {page ? (locale === 'ar' ? page.titleAr : page.titleEn) : slug}
             </h1>
@@ -1357,7 +1365,7 @@ export function PolicyPage({
                 </div>
               </div>
             </div>
-          </div>
+          </EditorialReveal>
         </article>
       </div>
     </section>

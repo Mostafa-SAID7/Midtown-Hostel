@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react';
+import { MotionConfig } from 'motion/react';
 import type { Locale, ThemeMode } from './shared/types';
 import { ToastProvider } from './components/ui';
+import { CookieConsentProvider } from './components/CookieConsent';
+import { OfflineIndicator } from './pwa/PWAControls';
 import { PublicWebsite } from './apps/website/PublicWebsite';
 import { AdminDashboard } from './apps/admin/AdminDashboard';
 
@@ -63,25 +66,33 @@ export default function App() {
   };
 
   return (
-    <ToastProvider>
-      {path.startsWith('/admin') ? (
-        <AdminDashboard
+    <MotionConfig reducedMotion="user">
+      <ToastProvider>
+        <CookieConsentProvider
           locale={locale}
-          theme={theme}
-          onNavigatePublic={() => navigate(`/${locale}`)}
-          onToggleLocale={toggleLocale}
-          onToggleTheme={toggleTheme}
-        />
-      ) : (
-        <PublicWebsite
-          path={path}
-          locale={locale}
-          theme={theme}
-          onNavigate={navigate}
-          onToggleLocale={toggleLocale}
-          onToggleTheme={toggleTheme}
-        />
-      )}
-    </ToastProvider>
+          onNavigatePolicy={(sub) => navigate(`/${locale}${sub}`)}
+        >
+          {path.startsWith('/admin') ? (
+            <AdminDashboard
+              locale={locale}
+              theme={theme}
+              onNavigatePublic={() => navigate(`/${locale}`)}
+              onToggleLocale={toggleLocale}
+              onToggleTheme={toggleTheme}
+            />
+          ) : (
+            <PublicWebsite
+              path={path}
+              locale={locale}
+              theme={theme}
+              onNavigate={navigate}
+              onToggleLocale={toggleLocale}
+              onToggleTheme={toggleTheme}
+            />
+          )}
+          <OfflineIndicator locale={locale} />
+        </CookieConsentProvider>
+      </ToastProvider>
+    </MotionConfig>
   );
 }
