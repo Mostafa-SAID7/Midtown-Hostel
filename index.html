@@ -30,7 +30,27 @@
     />
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div
+        role="status"
+        aria-live="polite"
+        style="min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:#FAF8F5;color:#1A1715;font:500 14px/1.5 system-ui,sans-serif"
+      >
+        <span
+          aria-hidden="true"
+          style="width:24px;height:24px;border:2px solid #DED8CF;border-top-color:#8F6235;border-radius:50%;animation:midtown-spin 800ms linear infinite"
+        ></span>
+        <span>Loading New Midtown Cairo…</span>
+      </div>
+    </div>
+    <style>
+      @keyframes midtown-spin {
+        to { transform: rotate(360deg); }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #root [aria-hidden="true"] { animation: none; }
+      }
+    </style>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
