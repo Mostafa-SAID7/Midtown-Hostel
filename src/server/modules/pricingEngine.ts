@@ -1,0 +1,337 @@
+import { addDays, differenceInCalendarDays, format, isAfter, isBefore, parseISO } from 'date-fns';
+import { and, eq, gt, inArray, lt, sql } from 'drizzle-orm';
+import { db } from '../../db/index.ts';
+import {
+  bookingRooms,
+  bookings,
+  hotels,
+  pricingRules,
+  promotions,
+  roomRates,
+  rooms,
+  roomTypes,
+} from '../../db/schema.ts';
+
+export interface AvailabilitySearchInput {
+  checkInDate: string; // YYYY-MM-DD
+  checkOutDate: string; // YYYY-MM-DD
+  adults: number;
+  children: number;
+  roomsCount: number;
+  promotionCode?: string;
+}
+
+export interface NightlyRateItem {
+  date: string;
+  rate: number | null;
+  source: 'daily_override' | 'weekend_rate' | 'base_rate' | 'unconfigured';
+}
+
+export interface RoomAvailabilityOption {
+  roomTypeId: number;
+  slug: string;
+  nameEn: string;
+  nameAr: string;
+  shortDescEn: string;
+  shortDescAr: string;
+  areaSqm: number;
+  maxGuests: number;
+  maxAdults: number;
+  maxChildren: number;
+  bedConfigEn: string;
+  bedConfigAr: string;
+  viewType: string | null;
+  totalPhysicalRooms: number;
+  occupiedRooms: number;
+  availableRooms: number;
+  canAccommodateRequest: boolean;
+  restrictionReason: string | null;
+  currency: string;
+  pricingConfigured: boolean;
+  nightlyBreakdown: NightlyRateItem[];
+  averageNightlyRate: number | null;
+  subtotalPerRoom: number | null;
+  subtotalAllRooms: number | null;
+  discountAmount: number;
+  taxAmount: number | null;
+  totalAmount: number | null;
+}
+
+export const ACTIVE_BOOKING_STATUSES = ['pending_confirmation', 'confirmed', 'checked_in'];
+
+export function enumerateStayDates(checkInDate: string, checkOutDate: string): string[] {
+  const start = parseISO(checkInDate);
+  const end = parseISO(checkOutDate);
+  const nights = differenceInCalendarDays(end, start);
+  const dates: string[] = [];
+  for (let i = 0; i < nights; i++) {
+    dates.push(format(addDays(start, i), 'yyyy-MM-dd'));
+  }
+  return dates;
+}
+
+export async function calculateAvailabilityAndPricing(
+  input: AvailabilitySearchInput,
+): Promise<{
+  nights: number;
+  hotelConfig: {
+    minStayNights: number;
+    maxStayNights: number;
+    defaultCurrency: string;
+    taxRatePercent: number | null;
+    cityTaxPerNight: number | null;
+    directBookingPaymentMode: string;
+  };
+  options: RoomAvailabilityOption[];
+}> {
+  const start = parseISO(input.checkInDate);
+  const end = parseISO(input.checkOutDate);
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
+    throw new Error('INVALID_DATES');
+  }
+  const nights = differenceInCalendarDays(end, start);
+  if (nights <= 0) {
+    throw new Error('CHECKOUT_BEFORE_CHECKIN');
+  }
+
+  const [hotel] = await db.select().from(hotels).limit(1);
+  if (!hotel) {
+    throw new Error('HOTEL_NOT_FOUND');
+  }
+
+  if (nights < hotel.minStayNights || nights > hotel.maxStayNights) {
+    throw new Error(`STAY_LENGTH_OUT_OF_BOUNDS:${hotel.minStayNights}:${hotel.maxStayNights}`);
+  }
+
+  const stayDates = enumerateStayDates(input.checkInDate, input.checkOutDate);
+
+  const activeRoomTypes = await db
+    .select()
+    .from(roomTypes)
+    .where(and(eq(roomTypes.hotelId, hotel.id), eq(roomTypes.isActive, true)));
+
+  const allPhysicalRooms = await db
+    .select()
+    .from(rooms)
+    .where(eq(rooms.hotelId, hotel.id));
+
+  // Count overlapping occupied room units per roomTypeId
+  const overlappingRows = await db
+    .select({
+      roomTypeId: bookingRooms.roomTypeId,
+      bookedCount: sql<number>`count(*)::int`,
+    })
+    .from(bookingRooms)
+    .innerJoin(bookings, eq(bookingRooms.bookingId, bookings.id))
+    .where(
+      and(
+        eq(bookings.hotelId, hotel.id),
+        inArray(bookings.status, ACTIVE_BOOKING_STATUSES),
+        lt(bookings.checkInDate, input.checkOutDate),
+        gt(bookings.checkOutDate, input.checkInDate),
+      ),
+    )
+    .groupBy(bookingRooms.roomTypeId);
+
+  const occupiedMap = new Map(overlappingRows.map((r) => [r.roomTypeId, r.bookedCount]));
+
+  const rateRows = await db
+    .select()
+    .from(roomRates)
+    .where(
+      and(
+        inArray(roomRates.rateDate, stayDates),
+      ),
+    );
+
+  const activeRules = await db
+    .select()
+    .from(pricingRules)
+    .where(and(eq(pricingRules.hotelId, hotel.id), eq(pricingRules.isActive, true)));
+
+  let activePromo: typeof promotions.$inferSelect | null = null;
+  if (input.promotionCode && input.promotionCode.trim()) {
+    const code = input.promotionCode.trim().toUpperCase();
+    const [promo] = await db
+      .select()
+      .from(promotions)
+      .where(and(eq(promotions.code, code), eq(promotions.isActive, true)))
+      .limit(1);
+    if (promo) {
+      const today = new Date();
+      const validFromOk = !promo.validFrom || !isBefore(today, parseISO(promo.validFrom));
+      const validToOk = !promo.validTo || !isAfter(today, parseISO(promo.validTo));
+      const usesOk = promo.maxUses === null || promo.currentUses < promo.maxUses;
+      if (validFromOk && validToOk && usesOk) {
+        activePromo = promo;
+      }
+    }
+  }
+
+  const taxPct = hotel.taxRatePercent !== null ? Number(hotel.taxRatePercent) : null;
+  const cityTax = hotel.cityTaxPerNight !== null ? Number(hotel.cityTaxPerNight) : 0;
+
+  const totalGuests = input.adults + input.children;
+  const requiredCapacityPerRoom = Math.ceil(totalGuests / input.roomsCount);
+  const requiredAdultsPerRoom = Math.ceil(input.adults / input.roomsCount);
+
+  const options: RoomAvailabilityOption[] = activeRoomTypes
+    .sort((a, b) => a.displayOrder - b.displayOrder)
+    .map((rt) => {
+      const usableRooms = allPhysicalRooms.filter(
+        (rm) => rm.roomTypeId === rt.id && rm.status !== 'archived' && rm.status !== 'out_of_service',
+      );
+      const totalPhysicalRooms = usableRooms.length;
+      const occupiedRooms = occupiedMap.get(rt.id) ?? 0;
+
+      const rtRates = rateRows.filter((r) => r.roomTypeId === rt.id);
+      const rateByDate = new Map(rtRates.map((r) => [r.rateDate, r]));
+
+      let minCapableInventory = Math.max(0, totalPhysicalRooms - occupiedRooms);
+      let restrictionReason: string | null = null;
+
+      // Check date-level restrictions & overrides
+      const checkInRate = rateByDate.get(input.checkInDate);
+      if (checkInRate?.closedToArrival) {
+        restrictionReason = 'Closed to arrival on selected check-in date';
+      }
+
+      for (const d of stayDates) {
+        const dayRate = rateByDate.get(d);
+        if (dayRate?.isClosed) {
+          restrictionReason = `Closed for booking on ${d}`;
+        }
+        if (dayRate?.minStayNights && nights < dayRate.minStayNights) {
+          restrictionReason = `Minimum ${dayRate.minStayNights} nights stay required`;
+        }
+        if (dayRate?.inventoryOverride !== null && dayRate?.inventoryOverride !== undefined) {
+          const overrideAvail = Math.max(0, dayRate.inventoryOverride - occupiedRooms);
+          minCapableInventory = Math.min(minCapableInventory, overrideAvail);
+        }
+      }
+
+      const capacityOk =
+        rt.maxGuests >= requiredCapacityPerRoom && rt.maxAdults >= requiredAdultsPerRoom;
+      if (!capacityOk && !restrictionReason) {
+        restrictionReason = `Max ${rt.maxGuests} guest(s) per room`;
+      }
+
+      const availableRooms = restrictionReason ? 0 : minCapableInventory;
+      const canAccommodateRequest =
+        !restrictionReason && capacityOk && availableRooms >= input.roomsCount;
+
+      // Nightly pricing calculation (strictly from configured DB rates; never fabricated)
+      const nightlyBreakdown: NightlyRateItem[] = stayDates.map((d) => {
+        const dayRate = rateByDate.get(d);
+        if (dayRate?.nightlyRate !== null && dayRate?.nightlyRate !== undefined) {
+          return { date: d, rate: Number(dayRate.nightlyRate), source: 'daily_override' };
+        }
+        const dayOfWeek = parseISO(d).getDay();
+        const isWeekend = dayOfWeek === 4 || dayOfWeek === 5 || dayOfWeek === 6;
+        if (isWeekend && rt.weekendRate !== null) {
+          return { date: d, rate: Number(rt.weekendRate), source: 'weekend_rate' };
+        }
+        if (rt.baseRate !== null) {
+          return { date: d, rate: Number(rt.baseRate), source: 'base_rate' };
+        }
+        return { date: d, rate: null, source: 'unconfigured' };
+      });
+
+      const pricingConfigured = nightlyBreakdown.every((n) => n.rate !== null);
+
+      let subtotalPerRoom: number | null = null;
+      let averageNightlyRate: number | null = null;
+      let subtotalAllRooms: number | null = null;
+      let discountAmount = 0;
+      let taxAmount: number | null = null;
+      let totalAmount: number | null = null;
+
+      if (pricingConfigured) {
+        const adjustedNights = nightlyBreakdown.map((n) => {
+          let val = n.rate as number;
+          for (const rule of activeRules) {
+            const inRange =
+              (!rule.startDate || n.date >= rule.startDate) &&
+              (!rule.endDate || n.date <= rule.endDate);
+            const minNightsOk = !rule.minNights || nights >= rule.minNights;
+            const dow = parseISO(n.date).getDay();
+            const typeMatches =
+              rule.ruleType === 'seasonal' ||
+              rule.ruleType === 'length_of_stay' ||
+              (rule.ruleType === 'weekend' && (dow === 4 || dow === 5 || dow === 6));
+            if (inRange && minNightsOk && typeMatches) {
+              const adj = Number(rule.adjustmentValue);
+              if (rule.adjustmentType === 'percent') {
+                val = val * (1 + adj / 100);
+              } else {
+                val = val + adj;
+              }
+            }
+          }
+          return Math.max(0, Number(val.toFixed(2)));
+        });
+
+        subtotalPerRoom = Number(adjustedNights.reduce((s, v) => s + v, 0).toFixed(2));
+        averageNightlyRate = Number((subtotalPerRoom / nights).toFixed(2));
+        subtotalAllRooms = Number((subtotalPerRoom * input.roomsCount).toFixed(2));
+
+        if (activePromo) {
+          const dv = Number(activePromo.discountValue);
+          if (activePromo.discountType === 'percent') {
+            discountAmount = Number(((subtotalAllRooms * dv) / 100).toFixed(2));
+          } else {
+            discountAmount = Math.min(subtotalAllRooms, dv);
+          }
+        }
+
+        const taxableBase = Math.max(0, subtotalAllRooms - discountAmount);
+        const pctTax = taxPct !== null ? Number(((taxableBase * taxPct) / 100).toFixed(2)) : 0;
+        const nightlyCityTax = Number((cityTax * nights * input.roomsCount).toFixed(2));
+        taxAmount = Number((pctTax + nightlyCityTax).toFixed(2));
+        totalAmount = Number((taxableBase + taxAmount).toFixed(2));
+      }
+
+      return {
+        roomTypeId: rt.id,
+        slug: rt.slug,
+        nameEn: rt.nameEn,
+        nameAr: rt.nameAr,
+        shortDescEn: rt.shortDescEn,
+        shortDescAr: rt.shortDescAr,
+        areaSqm: rt.areaSqm,
+        maxGuests: rt.maxGuests,
+        maxAdults: rt.maxAdults,
+        maxChildren: rt.maxChildren,
+        bedConfigEn: rt.bedConfigEn,
+        bedConfigAr: rt.bedConfigAr,
+        viewType: rt.viewType,
+        totalPhysicalRooms,
+        occupiedRooms,
+        availableRooms,
+        canAccommodateRequest,
+        restrictionReason,
+        currency: rt.currency || hotel.defaultCurrency,
+        pricingConfigured,
+        nightlyBreakdown,
+        averageNightlyRate,
+        subtotalPerRoom,
+        subtotalAllRooms,
+        discountAmount,
+        taxAmount,
+        totalAmount,
+      };
+    });
+
+  return {
+    nights,
+    hotelConfig: {
+      minStayNights: hotel.minStayNights,
+      maxStayNights: hotel.maxStayNights,
+      defaultCurrency: hotel.defaultCurrency,
+      taxRatePercent: taxPct,
+      cityTaxPerNight: hotel.cityTaxPerNight !== null ? Number(hotel.cityTaxPerNight) : null,
+      directBookingPaymentMode: hotel.directBookingPaymentMode,
+    },
+    options,
+  };
+}

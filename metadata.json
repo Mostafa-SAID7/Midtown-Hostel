@@ -1,0 +1,6 @@
+{
+  "name": "New Midtown Cairo",
+  "description": "Multilingual hospitality platform, booking engine, and hotel operations management system for New Midtown Cairo at 8 Gawad Housny, Downtown Cairo.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

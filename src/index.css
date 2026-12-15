@@ -1,0 +1,85 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --font-display-en: "Playfair Display", Georgia, serif;
+    --font-body-en: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+    --font-display-ar: "Amiri", Georgia, serif;
+    --font-body-ar: "Cairo", system-ui, -apple-system, sans-serif;
+    --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  }
+
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    font-family: var(--font-body-en);
+    background-color: #faf8f5;
+    color: #1a1715;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  html[dir="rtl"] body {
+    font-family: var(--font-body-ar);
+  }
+
+  html.dark body {
+    background-color: #12100e;
+    color: #f4efe8;
+  }
+
+  .font-display {
+    font-family: var(--font-display-en);
+  }
+
+  html[dir="rtl"] .font-display {
+    font-family: var(--font-display-ar);
+  }
+
+  .font-mono-tabular {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Custom editorial scrollbar matching warm limestone & bronze palette */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(143, 98, 53, 0.28);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(143, 98, 53, 0.48);
+}
+
+html.dark ::-webkit-scrollbar-thumb {
+  background: rgba(200, 155, 104, 0.28);
+}
+
+html.dark ::-webkit-scrollbar-thumb:hover {
+  background: rgba(200, 155, 104, 0.48);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

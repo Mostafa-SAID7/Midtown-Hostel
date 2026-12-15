@@ -1,0 +1,1250 @@
+{
+  "roomPhotoMap": {
+    "deluxe-single-room": [
+      "/sites/newmidtowncairo/files/items/23.jpg",
+      "/sites/newmidtowncairo/files/photos/108.jpg",
+      "/sites/newmidtowncairo/files/photos/111.jpg",
+      "/sites/newmidtowncairo/files/photos/109.jpg",
+      "/sites/newmidtowncairo/files/photos/110.jpg",
+      "/sites/newmidtowncairo/files/photos/112.jpg",
+      "/sites/newmidtowncairo/files/photos/113.jpg",
+      "/sites/newmidtowncairo/files/photos/114.jpg",
+      "/sites/newmidtowncairo/files/photos/115.jpg",
+      "/sites/newmidtowncairo/files/photos/107.jpg",
+      "/sites/newmidtowncairo/files/photos/106.jpg"
+    ],
+    "deluxe-double-room-with-balcony": [
+      "/sites/newmidtowncairo/files/items/24.jpg",
+      "/sites/newmidtowncairo/files/photos/120.jpg",
+      "/sites/newmidtowncairo/files/photos/119.jpg",
+      "/sites/newmidtowncairo/files/photos/121.jpg",
+      "/sites/newmidtowncairo/files/photos/122.jpg",
+      "/sites/newmidtowncairo/files/photos/117.jpg",
+      "/sites/newmidtowncairo/files/photos/118.jpg",
+      "/sites/newmidtowncairo/files/photos/123.jpg"
+    ],
+    "triple-room-with-balcony": [
+      "/sites/newmidtowncairo/files/items/25.jpg",
+      "/sites/newmidtowncairo/files/photos/127.jpg",
+      "/sites/newmidtowncairo/files/photos/128.jpg",
+      "/sites/newmidtowncairo/files/photos/129.jpg",
+      "/sites/newmidtowncairo/files/photos/130.jpg",
+      "/sites/newmidtowncairo/files/photos/131.jpg",
+      "/sites/newmidtowncairo/files/photos/132.jpg",
+      "/sites/newmidtowncairo/files/photos/133.jpg",
+      "/sites/newmidtowncairo/files/photos/134.jpg",
+      "/sites/newmidtowncairo/files/photos/125.jpg",
+      "/sites/newmidtowncairo/files/photos/126.jpg"
+    ],
+    "luxury-quadruple-room": [
+      "/sites/newmidtowncairo/files/items/26.jpg",
+      "/sites/newmidtowncairo/files/photos/139.jpg",
+      "/sites/newmidtowncairo/files/photos/140.jpg",
+      "/sites/newmidtowncairo/files/photos/141.jpg",
+      "/sites/newmidtowncairo/files/photos/142.jpg",
+      "/sites/newmidtowncairo/files/photos/136.jpg",
+      "/sites/newmidtowncairo/files/photos/143.jpg",
+      "/sites/newmidtowncairo/files/photos/144.jpg",
+      "/sites/newmidtowncairo/files/photos/137.jpg",
+      "/sites/newmidtowncairo/files/photos/138.jpg"
+    ],
+    "budget-single-room": [
+      "/sites/newmidtowncairo/files/items/27.jpg",
+      "/sites/newmidtowncairo/files/photos/152.jpg",
+      "/sites/newmidtowncairo/files/photos/147.jpg",
+      "/sites/newmidtowncairo/files/photos/148.jpg",
+      "/sites/newmidtowncairo/files/photos/149.jpg",
+      "/sites/newmidtowncairo/files/photos/150.jpg",
+      "/sites/newmidtowncairo/files/photos/151.jpg",
+      "/sites/newmidtowncairo/files/photos/146.jpg"
+    ],
+    "triple-room-with-city-view": [
+      "/sites/newmidtowncairo/files/items/28.jpg",
+      "/sites/newmidtowncairo/files/photos/157.jpg",
+      "/sites/newmidtowncairo/files/photos/158.jpg",
+      "/sites/newmidtowncairo/files/photos/159.jpg",
+      "/sites/newmidtowncairo/files/photos/156.jpg",
+      "/sites/newmidtowncairo/files/photos/155.jpg",
+      "/sites/newmidtowncairo/files/photos/160.jpg",
+      "/sites/newmidtowncairo/files/photos/154.jpg"
+    ],
+    "twin-room-with-city-view": [
+      "/sites/newmidtowncairo/files/items/29.jpg",
+      "/sites/newmidtowncairo/files/photos/162.jpg",
+      "/sites/newmidtowncairo/files/photos/163.jpg",
+      "/sites/newmidtowncairo/files/photos/164.jpg",
+      "/sites/newmidtowncairo/files/photos/165.jpg",
+      "/sites/newmidtowncairo/files/photos/166.jpg",
+      "/sites/newmidtowncairo/files/photos/167.jpg"
+    ],
+    "twin-room-with-balcony": [
+      "/sites/newmidtowncairo/files/items/30.jpg",
+      "/sites/newmidtowncairo/files/photos/169.jpg",
+      "/sites/newmidtowncairo/files/photos/172.jpg",
+      "/sites/newmidtowncairo/files/photos/173.jpg",
+      "/sites/newmidtowncairo/files/photos/170.jpg",
+      "/sites/newmidtowncairo/files/photos/174.jpg",
+      "/sites/newmidtowncairo/files/photos/175.jpg",
+      "/sites/newmidtowncairo/files/photos/176.jpg",
+      "/sites/newmidtowncairo/files/photos/171.jpg"
+    ]
+  },
+  "galleryPhotos": [
+    "/sites/newmidtowncairo/files/photos/1.jpg",
+    "/sites/newmidtowncairo/files/photos/2.jpg",
+    "/sites/newmidtowncairo/files/photos/3.jpg",
+    "/sites/newmidtowncairo/files/photos/4.jpg",
+    "/sites/newmidtowncairo/files/photos/6.jpg",
+    "/sites/newmidtowncairo/files/photos/7.jpg",
+    "/sites/newmidtowncairo/files/photos/8.jpg",
+    "/sites/newmidtowncairo/files/photos/9.jpg",
+    "/sites/newmidtowncairo/files/photos/10.jpg",
+    "/sites/newmidtowncairo/files/photos/11.jpg",
+    "/sites/newmidtowncairo/files/photos/12.jpg",
+    "/sites/newmidtowncairo/files/photos/13.jpg",
+    "/sites/newmidtowncairo/files/photos/14.jpg",
+    "/sites/newmidtowncairo/files/photos/15.jpg",
+    "/sites/newmidtowncairo/files/photos/16.jpg",
+    "/sites/newmidtowncairo/files/photos/17.jpg",
+    "/sites/newmidtowncairo/files/photos/18.jpg",
+    "/sites/newmidtowncairo/files/photos/19.jpg",
+    "/sites/newmidtowncairo/files/photos/21.jpg",
+    "/sites/newmidtowncairo/files/photos/22.jpg",
+    "/sites/newmidtowncairo/files/photos/23.jpg",
+    "/sites/newmidtowncairo/files/photos/25.jpg",
+    "/sites/newmidtowncairo/files/photos/26.jpg",
+    "/sites/newmidtowncairo/files/photos/27.jpg",
+    "/sites/newmidtowncairo/files/photos/28.jpg",
+    "/sites/newmidtowncairo/files/photos/31.jpg",
+    "/sites/newmidtowncairo/files/photos/32.jpg",
+    "/sites/newmidtowncairo/files/photos/33.jpg",
+    "/sites/newmidtowncairo/files/photos/34.jpg",
+    "/sites/newmidtowncairo/files/photos/35.jpg",
+    "/sites/newmidtowncairo/files/photos/36.jpg",
+    "/sites/newmidtowncairo/files/photos/37.jpg",
+    "/sites/newmidtowncairo/files/photos/38.jpg",
+    "/sites/newmidtowncairo/files/photos/39.jpg",
+    "/sites/newmidtowncairo/files/photos/40.jpg",
+    "/sites/newmidtowncairo/files/photos/42.jpg",
+    "/sites/newmidtowncairo/files/photos/43.jpg",
+    "/sites/newmidtowncairo/files/photos/44.jpg",
+    "/sites/newmidtowncairo/files/photos/47.jpg",
+    "/sites/newmidtowncairo/files/photos/49.jpg",
+    "/sites/newmidtowncairo/files/photos/50.jpg",
+    "/sites/newmidtowncairo/files/photos/51.jpg",
+    "/sites/newmidtowncairo/files/photos/53.jpg",
+    "/sites/newmidtowncairo/files/photos/54.jpg",
+    "/sites/newmidtowncairo/files/photos/55.jpg",
+    "/sites/newmidtowncairo/files/photos/56.jpg",
+    "/sites/newmidtowncairo/files/photos/57.jpg",
+    "/sites/newmidtowncairo/files/photos/58.jpg",
+    "/sites/newmidtowncairo/files/photos/59.jpg",
+    "/sites/newmidtowncairo/files/photos/60.jpg",
+    "/sites/newmidtowncairo/files/photos/61.jpg",
+    "/sites/newmidtowncairo/files/photos/62.jpg",
+    "/sites/newmidtowncairo/files/photos/63.jpg",
+    "/sites/newmidtowncairo/files/photos/66.jpg",
+    "/sites/newmidtowncairo/files/photos/67.jpg",
+    "/sites/newmidtowncairo/files/photos/69.jpg",
+    "/sites/newmidtowncairo/files/photos/70.jpg",
+    "/sites/newmidtowncairo/files/photos/72.jpg",
+    "/sites/newmidtowncairo/files/photos/73.jpg",
+    "/sites/newmidtowncairo/files/photos/74.jpg",
+    "/sites/newmidtowncairo/files/photos/75.jpg",
+    "/sites/newmidtowncairo/files/photos/76.jpg",
+    "/sites/newmidtowncairo/files/photos/77.jpg",
+    "/sites/newmidtowncairo/files/photos/78.jpg",
+    "/sites/newmidtowncairo/files/photos/79.jpg",
+    "/sites/newmidtowncairo/files/photos/80.jpg",
+    "/sites/newmidtowncairo/files/photos/81.jpg",
+    "/sites/newmidtowncairo/files/photos/82.jpg",
+    "/sites/newmidtowncairo/files/photos/83.jpg",
+    "/sites/newmidtowncairo/files/photos/84.jpg",
+    "/sites/newmidtowncairo/files/photos/85.jpg",
+    "/sites/newmidtowncairo/files/photos/86.jpg",
+    "/sites/newmidtowncairo/files/photos/87.jpg",
+    "/sites/newmidtowncairo/files/photos/88.jpg",
+    "/sites/newmidtowncairo/files/photos/89.jpg",
+    "/sites/newmidtowncairo/files/photos/90.jpg",
+    "/sites/newmidtowncairo/files/photos/91.jpg",
+    "/sites/newmidtowncairo/files/photos/92.jpg",
+    "/sites/newmidtowncairo/files/photos/93.jpg",
+    "/sites/newmidtowncairo/files/photos/96.jpg",
+    "/sites/newmidtowncairo/files/photos/97.jpg",
+    "/sites/newmidtowncairo/files/photos/98.jpg",
+    "/sites/newmidtowncairo/files/photos/100.jpg",
+    "/sites/newmidtowncairo/files/photos/102.jpg",
+    "/sites/newmidtowncairo/files/photos/103.jpg",
+    "/sites/newmidtowncairo/files/photos/104.jpg"
+  ],
+  "locPhotos": [
+    "/sites/newmidtowncairo/files/photos/202.jpg",
+    "/sites/newmidtowncairo/files/photos/203.jpg",
+    "/sites/newmidtowncairo/files/photos/204.jpg",
+    "/sites/newmidtowncairo/files/photos/205.jpg",
+    "/sites/newmidtowncairo/files/photos/206.jpg",
+    "/sites/newmidtowncairo/files/photos/207.jpg",
+    "/sites/newmidtowncairo/files/photos/208.jpg",
+    "/sites/newmidtowncairo/files/photos/209.jpg",
+    "/sites/newmidtowncairo/files/photos/210.jpg",
+    "/sites/newmidtowncairo/files/photos/211.jpg",
+    "/sites/newmidtowncairo/files/photos/212.jpg",
+    "/sites/newmidtowncairo/files/photos/213.jpg",
+    "/sites/newmidtowncairo/files/photos/214.jpg",
+    "/sites/newmidtowncairo/files/photos/215.jpg",
+    "/sites/newmidtowncairo/files/photos/216.jpg"
+  ],
+  "files": {
+    "/sites/newmidtowncairo/files/1.jpg": {
+      "localPath": "/uploads/site/1.jpg",
+      "sizeBytes": 305662,
+      "fileName": "1.jpg"
+    },
+    "/sites/newmidtowncairo/files/logo.png": {
+      "localPath": "/uploads/site/logo.png",
+      "sizeBytes": 2885,
+      "fileName": "logo.png"
+    },
+    "/sites/newmidtowncairo/files/photos/194.jpg": {
+      "localPath": "/uploads/site/photos_194.jpg",
+      "sizeBytes": 156826,
+      "fileName": "photos_194.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/196.jpg": {
+      "localPath": "/uploads/site/photos_196.jpg",
+      "sizeBytes": 185622,
+      "fileName": "photos_196.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/193.jpg": {
+      "localPath": "/uploads/site/photos_193.jpg",
+      "sizeBytes": 185622,
+      "fileName": "photos_193.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/195.jpg": {
+      "localPath": "/uploads/site/photos_195.jpg",
+      "sizeBytes": 166564,
+      "fileName": "photos_195.jpg"
+    },
+    "/sites/newmidtowncairo/files/items/21.jpg": {
+      "localPath": "/uploads/site/items_21.jpg",
+      "sizeBytes": 341098,
+      "fileName": "items_21.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/177.jpg": {
+      "localPath": "/uploads/site/photos_177.jpg",
+      "sizeBytes": 307273,
+      "fileName": "photos_177.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/197.jpg": {
+      "localPath": "/uploads/site/photos_197.jpg",
+      "sizeBytes": 341098,
+      "fileName": "photos_197.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/198.jpg": {
+      "localPath": "/uploads/site/photos_198.jpg",
+      "sizeBytes": 876233,
+      "fileName": "photos_198.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/110.jpg": {
+      "localPath": "/uploads/site/photos_110.jpg",
+      "sizeBytes": 105645,
+      "fileName": "photos_110.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/113.jpg": {
+      "localPath": "/uploads/site/photos_113.jpg",
+      "sizeBytes": 129879,
+      "fileName": "photos_113.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/217.jpg": {
+      "localPath": "/uploads/site/photos_217.jpg",
+      "sizeBytes": 299452,
+      "fileName": "photos_217.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/109.jpg": {
+      "localPath": "/uploads/site/photos_109.jpg",
+      "sizeBytes": 108711,
+      "fileName": "photos_109.jpg"
+    },
+    "/sites/newmidtowncairo/files/items/23.jpg": {
+      "localPath": "/uploads/site/items_23.jpg",
+      "sizeBytes": 179759,
+      "fileName": "items_23.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/108.jpg": {
+      "localPath": "/uploads/site/photos_108.jpg",
+      "sizeBytes": 118224,
+      "fileName": "photos_108.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/111.jpg": {
+      "localPath": "/uploads/site/photos_111.jpg",
+      "sizeBytes": 123989,
+      "fileName": "photos_111.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/112.jpg": {
+      "localPath": "/uploads/site/photos_112.jpg",
+      "sizeBytes": 107111,
+      "fileName": "photos_112.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/218.jpg": {
+      "localPath": "/uploads/site/photos_218.jpg",
+      "sizeBytes": 208496,
+      "fileName": "photos_218.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/219.jpg": {
+      "localPath": "/uploads/site/photos_219.jpg",
+      "sizeBytes": 254427,
+      "fileName": "photos_219.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/122.jpg": {
+      "localPath": "/uploads/site/photos_122.jpg",
+      "sizeBytes": 204188,
+      "fileName": "photos_122.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/114.jpg": {
+      "localPath": "/uploads/site/photos_114.jpg",
+      "sizeBytes": 146729,
+      "fileName": "photos_114.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/119.jpg": {
+      "localPath": "/uploads/site/photos_119.jpg",
+      "sizeBytes": 119684,
+      "fileName": "photos_119.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/107.jpg": {
+      "localPath": "/uploads/site/photos_107.jpg",
+      "sizeBytes": 125956,
+      "fileName": "photos_107.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/106.jpg": {
+      "localPath": "/uploads/site/photos_106.jpg",
+      "sizeBytes": 103353,
+      "fileName": "photos_106.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/117.jpg": {
+      "localPath": "/uploads/site/photos_117.jpg",
+      "sizeBytes": 177805,
+      "fileName": "photos_117.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/121.jpg": {
+      "localPath": "/uploads/site/photos_121.jpg",
+      "sizeBytes": 115629,
+      "fileName": "photos_121.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/115.jpg": {
+      "localPath": "/uploads/site/photos_115.jpg",
+      "sizeBytes": 104441,
+      "fileName": "photos_115.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/120.jpg": {
+      "localPath": "/uploads/site/photos_120.jpg",
+      "sizeBytes": 148975,
+      "fileName": "photos_120.jpg"
+    },
+    "/sites/newmidtowncairo/files/items/24.jpg": {
+      "localPath": "/uploads/site/items_24.jpg",
+      "sizeBytes": 180818,
+      "fileName": "items_24.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/132.jpg": {
+      "localPath": "/uploads/site/photos_132.jpg",
+      "sizeBytes": 108127,
+      "fileName": "photos_132.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/127.jpg": {
+      "localPath": "/uploads/site/photos_127.jpg",
+      "sizeBytes": 109117,
+      "fileName": "photos_127.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/130.jpg": {
+      "localPath": "/uploads/site/photos_130.jpg",
+      "sizeBytes": 100726,
+      "fileName": "photos_130.jpg"
+    },
+    "/sites/newmidtowncairo/files/items/25.jpg": {
+      "localPath": "/uploads/site/items_25.jpg",
+      "sizeBytes": 166564,
+      "fileName": "items_25.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/133.jpg": {
+      "localPath": "/uploads/site/photos_133.jpg",
+      "sizeBytes": 100801,
+      "fileName": "photos_133.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/118.jpg": {
+      "localPath": "/uploads/site/photos_118.jpg",
+      "sizeBytes": 138805,
+      "fileName": "photos_118.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/128.jpg": {
+      "localPath": "/uploads/site/photos_128.jpg",
+      "sizeBytes": 88397,
+      "fileName": "photos_128.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/123.jpg": {
+      "localPath": "/uploads/site/photos_123.jpg",
+      "sizeBytes": 185128,
+      "fileName": "photos_123.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/131.jpg": {
+      "localPath": "/uploads/site/photos_131.jpg",
+      "sizeBytes": 103948,
+      "fileName": "photos_131.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/129.jpg": {
+      "localPath": "/uploads/site/photos_129.jpg",
+      "sizeBytes": 97994,
+      "fileName": "photos_129.jpg"
+    },
+    "/sites/newmidtowncairo/files/items/26.jpg": {
+      "localPath": "/uploads/site/items_26.jpg",
+      "sizeBytes": 185622,
+      "fileName": "items_26.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/134.jpg": {
+      "localPath": "/uploads/site/photos_134.jpg",
+      "sizeBytes": 110124,
+      "fileName": "photos_134.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/126.jpg": {
+      "localPath": "/uploads/site/photos_126.jpg",
+      "sizeBytes": 147327,
+      "fileName": "photos_126.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/125.jpg": {
+      "localPath": "/uploads/site/photos_125.jpg",
+      "sizeBytes": 103353,
+      "fileName": "photos_125.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/139.jpg": {
+      "localPath": "/uploads/site/photos_139.jpg",
+      "sizeBytes": 123083,
+      "fileName": "photos_139.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/141.jpg": {
+      "localPath": "/uploads/site/photos_141.jpg",
+      "sizeBytes": 123083,
+      "fileName": "photos_141.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/140.jpg": {
+      "localPath": "/uploads/site/photos_140.jpg",
+      "sizeBytes": 106821,
+      "fileName": "photos_140.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/136.jpg": {
+      "localPath": "/uploads/site/photos_136.jpg",
+      "sizeBytes": 108635,
+      "fileName": "photos_136.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/142.jpg": {
+      "localPath": "/uploads/site/photos_142.jpg",
+      "sizeBytes": 102889,
+      "fileName": "photos_142.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/143.jpg": {
+      "localPath": "/uploads/site/photos_143.jpg",
+      "sizeBytes": 128433,
+      "fileName": "photos_143.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/144.jpg": {
+      "localPath": "/uploads/site/photos_144.jpg",
+      "sizeBytes": 126029,
+      "fileName": "photos_144.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/137.jpg": {
+      "localPath": "/uploads/site/photos_137.jpg",
+      "sizeBytes": 130286,
+      "fileName": "photos_137.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/148.jpg": {
+      "localPath": "/uploads/site/photos_148.jpg",
+      "sizeBytes": 110927,
+      "fileName": "photos_148.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/149.jpg": {
+      "localPath": "/uploads/site/photos_149.jpg",
+      "sizeBytes": 108711,
+      "fileName": "photos_149.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/151.jpg": {
+      "localPath": "/uploads/site/photos_151.jpg",
+      "sizeBytes": 138805,
+      "fileName": "photos_151.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/147.jpg": {
+      "localPath": "/uploads/site/photos_147.jpg",
+      "sizeBytes": 103574,
+      "fileName": "photos_147.jpg"
+    },
+    "/sites/newmidtowncairo/files/items/27.jpg": {
+      "localPath": "/uploads/site/items_27.jpg",
+      "sizeBytes": 159979,
+      "fileName": "items_27.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/138.jpg": {
+      "localPath": "/uploads/site/photos_138.jpg",
+      "sizeBytes": 172321,
+      "fileName": "photos_138.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/152.jpg": {
+      "localPath": "/uploads/site/photos_152.jpg",
+      "sizeBytes": 107718,
+      "fileName": "photos_152.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/150.jpg": {
+      "localPath": "/uploads/site/photos_150.jpg",
+      "sizeBytes": 177805,
+      "fileName": "photos_150.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/154.jpg": {
+      "localPath": "/uploads/site/photos_154.jpg",
+      "sizeBytes": 128433,
+      "fileName": "photos_154.jpg"
+    },
+    "/sites/newmidtowncairo/files/items/28.jpg": {
+      "localPath": "/uploads/site/items_28.jpg",
+      "sizeBytes": 156826,
+      "fileName": "items_28.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/146.jpg": {
+      "localPath": "/uploads/site/photos_146.jpg",
+      "sizeBytes": 103294,
+      "fileName": "photos_146.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/155.jpg": {
+      "localPath": "/uploads/site/photos_155.jpg",
+      "sizeBytes": 216617,
+      "fileName": "photos_155.jpg"
+    },
+    "/sites/newmidtowncairo/files/items/29.jpg": {
+      "localPath": "/uploads/site/items_29.jpg",
+      "sizeBytes": 179759,
+      "fileName": "items_29.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/156.jpg": {
+      "localPath": "/uploads/site/photos_156.jpg",
+      "sizeBytes": 147327,
+      "fileName": "photos_156.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/157.jpg": {
+      "localPath": "/uploads/site/photos_157.jpg",
+      "sizeBytes": 100801,
+      "fileName": "photos_157.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/158.jpg": {
+      "localPath": "/uploads/site/photos_158.jpg",
+      "sizeBytes": 86226,
+      "fileName": "photos_158.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/159.jpg": {
+      "localPath": "/uploads/site/photos_159.jpg",
+      "sizeBytes": 105258,
+      "fileName": "photos_159.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/160.jpg": {
+      "localPath": "/uploads/site/photos_160.jpg",
+      "sizeBytes": 186174,
+      "fileName": "photos_160.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/164.jpg": {
+      "localPath": "/uploads/site/photos_164.jpg",
+      "sizeBytes": 141220,
+      "fileName": "photos_164.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/169.jpg": {
+      "localPath": "/uploads/site/photos_169.jpg",
+      "sizeBytes": 118224,
+      "fileName": "photos_169.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/173.jpg": {
+      "localPath": "/uploads/site/photos_173.jpg",
+      "sizeBytes": 120816,
+      "fileName": "photos_173.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/163.jpg": {
+      "localPath": "/uploads/site/photos_163.jpg",
+      "sizeBytes": 153570,
+      "fileName": "photos_163.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/167.jpg": {
+      "localPath": "/uploads/site/photos_167.jpg",
+      "sizeBytes": 103353,
+      "fileName": "photos_167.jpg"
+    },
+    "/sites/newmidtowncairo/files/items/30.jpg": {
+      "localPath": "/uploads/site/items_30.jpg",
+      "sizeBytes": 209276,
+      "fileName": "items_30.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/162.jpg": {
+      "localPath": "/uploads/site/photos_162.jpg",
+      "sizeBytes": 104931,
+      "fileName": "photos_162.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/172.jpg": {
+      "localPath": "/uploads/site/photos_172.jpg",
+      "sizeBytes": 136553,
+      "fileName": "photos_172.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/165.jpg": {
+      "localPath": "/uploads/site/photos_165.jpg",
+      "sizeBytes": 118224,
+      "fileName": "photos_165.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/166.jpg": {
+      "localPath": "/uploads/site/photos_166.jpg",
+      "sizeBytes": 147985,
+      "fileName": "photos_166.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/1.jpg": {
+      "localPath": "/uploads/site/photos_1.jpg",
+      "sizeBytes": 169127,
+      "fileName": "photos_1.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/175.jpg": {
+      "localPath": "/uploads/site/photos_175.jpg",
+      "sizeBytes": 158071,
+      "fileName": "photos_175.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/171.jpg": {
+      "localPath": "/uploads/site/photos_171.jpg",
+      "sizeBytes": 142857,
+      "fileName": "photos_171.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/4.jpg": {
+      "localPath": "/uploads/site/photos_4.jpg",
+      "sizeBytes": 203461,
+      "fileName": "photos_4.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/6.jpg": {
+      "localPath": "/uploads/site/photos_6.jpg",
+      "sizeBytes": 103574,
+      "fileName": "photos_6.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/2.jpg": {
+      "localPath": "/uploads/site/photos_2.jpg",
+      "sizeBytes": 149492,
+      "fileName": "photos_2.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/176.jpg": {
+      "localPath": "/uploads/site/photos_176.jpg",
+      "sizeBytes": 111907,
+      "fileName": "photos_176.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/3.jpg": {
+      "localPath": "/uploads/site/photos_3.jpg",
+      "sizeBytes": 350256,
+      "fileName": "photos_3.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/174.jpg": {
+      "localPath": "/uploads/site/photos_174.jpg",
+      "sizeBytes": 125956,
+      "fileName": "photos_174.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/170.jpg": {
+      "localPath": "/uploads/site/photos_170.jpg",
+      "sizeBytes": 146729,
+      "fileName": "photos_170.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/7.jpg": {
+      "localPath": "/uploads/site/photos_7.jpg",
+      "sizeBytes": 100033,
+      "fileName": "photos_7.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/9.jpg": {
+      "localPath": "/uploads/site/photos_9.jpg",
+      "sizeBytes": 104776,
+      "fileName": "photos_9.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/10.jpg": {
+      "localPath": "/uploads/site/photos_10.jpg",
+      "sizeBytes": 116751,
+      "fileName": "photos_10.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/8.jpg": {
+      "localPath": "/uploads/site/photos_8.jpg",
+      "sizeBytes": 102179,
+      "fileName": "photos_8.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/13.jpg": {
+      "localPath": "/uploads/site/photos_13.jpg",
+      "sizeBytes": 108711,
+      "fileName": "photos_13.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/11.jpg": {
+      "localPath": "/uploads/site/photos_11.jpg",
+      "sizeBytes": 103894,
+      "fileName": "photos_11.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/14.jpg": {
+      "localPath": "/uploads/site/photos_14.jpg",
+      "sizeBytes": 109150,
+      "fileName": "photos_14.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/16.jpg": {
+      "localPath": "/uploads/site/photos_16.jpg",
+      "sizeBytes": 116111,
+      "fileName": "photos_16.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/15.jpg": {
+      "localPath": "/uploads/site/photos_15.jpg",
+      "sizeBytes": 107487,
+      "fileName": "photos_15.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/12.jpg": {
+      "localPath": "/uploads/site/photos_12.jpg",
+      "sizeBytes": 105771,
+      "fileName": "photos_12.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/19.jpg": {
+      "localPath": "/uploads/site/photos_19.jpg",
+      "sizeBytes": 132806,
+      "fileName": "photos_19.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/21.jpg": {
+      "localPath": "/uploads/site/photos_21.jpg",
+      "sizeBytes": 136918,
+      "fileName": "photos_21.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/17.jpg": {
+      "localPath": "/uploads/site/photos_17.jpg",
+      "sizeBytes": 132774,
+      "fileName": "photos_17.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/22.jpg": {
+      "localPath": "/uploads/site/photos_22.jpg",
+      "sizeBytes": 132405,
+      "fileName": "photos_22.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/18.jpg": {
+      "localPath": "/uploads/site/photos_18.jpg",
+      "sizeBytes": 123989,
+      "fileName": "photos_18.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/25.jpg": {
+      "localPath": "/uploads/site/photos_25.jpg",
+      "sizeBytes": 162761,
+      "fileName": "photos_25.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/23.jpg": {
+      "localPath": "/uploads/site/photos_23.jpg",
+      "sizeBytes": 136510,
+      "fileName": "photos_23.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/27.jpg": {
+      "localPath": "/uploads/site/photos_27.jpg",
+      "sizeBytes": 95347,
+      "fileName": "photos_27.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/28.jpg": {
+      "localPath": "/uploads/site/photos_28.jpg",
+      "sizeBytes": 207473,
+      "fileName": "photos_28.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/26.jpg": {
+      "localPath": "/uploads/site/photos_26.jpg",
+      "sizeBytes": 148975,
+      "fileName": "photos_26.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/34.jpg": {
+      "localPath": "/uploads/site/photos_34.jpg",
+      "sizeBytes": 119684,
+      "fileName": "photos_34.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/39.jpg": {
+      "localPath": "/uploads/site/photos_39.jpg",
+      "sizeBytes": 268469,
+      "fileName": "photos_39.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/36.jpg": {
+      "localPath": "/uploads/site/photos_36.jpg",
+      "sizeBytes": 230827,
+      "fileName": "photos_36.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/33.jpg": {
+      "localPath": "/uploads/site/photos_33.jpg",
+      "sizeBytes": 153570,
+      "fileName": "photos_33.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/35.jpg": {
+      "localPath": "/uploads/site/photos_35.jpg",
+      "sizeBytes": 136553,
+      "fileName": "photos_35.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/32.jpg": {
+      "localPath": "/uploads/site/photos_32.jpg",
+      "sizeBytes": 209962,
+      "fileName": "photos_32.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/31.jpg": {
+      "localPath": "/uploads/site/photos_31.jpg",
+      "sizeBytes": 184347,
+      "fileName": "photos_31.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/37.jpg": {
+      "localPath": "/uploads/site/photos_37.jpg",
+      "sizeBytes": 235465,
+      "fileName": "photos_37.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/38.jpg": {
+      "localPath": "/uploads/site/photos_38.jpg",
+      "sizeBytes": 229606,
+      "fileName": "photos_38.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/40.jpg": {
+      "localPath": "/uploads/site/photos_40.jpg",
+      "sizeBytes": 138474,
+      "fileName": "photos_40.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/55.jpg": {
+      "localPath": "/uploads/site/photos_55.jpg",
+      "sizeBytes": 100726,
+      "fileName": "photos_55.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/53.jpg": {
+      "localPath": "/uploads/site/photos_53.jpg",
+      "sizeBytes": 109117,
+      "fileName": "photos_53.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/54.jpg": {
+      "localPath": "/uploads/site/photos_54.jpg",
+      "sizeBytes": 88397,
+      "fileName": "photos_54.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/50.jpg": {
+      "localPath": "/uploads/site/photos_50.jpg",
+      "sizeBytes": 204188,
+      "fileName": "photos_50.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/44.jpg": {
+      "localPath": "/uploads/site/photos_44.jpg",
+      "sizeBytes": 126024,
+      "fileName": "photos_44.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/51.jpg": {
+      "localPath": "/uploads/site/photos_51.jpg",
+      "sizeBytes": 185128,
+      "fileName": "photos_51.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/47.jpg": {
+      "localPath": "/uploads/site/photos_47.jpg",
+      "sizeBytes": 177805,
+      "fileName": "photos_47.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/49.jpg": {
+      "localPath": "/uploads/site/photos_49.jpg",
+      "sizeBytes": 115629,
+      "fileName": "photos_49.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/43.jpg": {
+      "localPath": "/uploads/site/photos_43.jpg",
+      "sizeBytes": 104931,
+      "fileName": "photos_43.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/42.jpg": {
+      "localPath": "/uploads/site/photos_42.jpg",
+      "sizeBytes": 105258,
+      "fileName": "photos_42.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/56.jpg": {
+      "localPath": "/uploads/site/photos_56.jpg",
+      "sizeBytes": 97994,
+      "fileName": "photos_56.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/58.jpg": {
+      "localPath": "/uploads/site/photos_58.jpg",
+      "sizeBytes": 103948,
+      "fileName": "photos_58.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/60.jpg": {
+      "localPath": "/uploads/site/photos_60.jpg",
+      "sizeBytes": 100801,
+      "fileName": "photos_60.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/61.jpg": {
+      "localPath": "/uploads/site/photos_61.jpg",
+      "sizeBytes": 126029,
+      "fileName": "photos_61.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/62.jpg": {
+      "localPath": "/uploads/site/photos_62.jpg",
+      "sizeBytes": 123083,
+      "fileName": "photos_62.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/59.jpg": {
+      "localPath": "/uploads/site/photos_59.jpg",
+      "sizeBytes": 110124,
+      "fileName": "photos_59.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/57.jpg": {
+      "localPath": "/uploads/site/photos_57.jpg",
+      "sizeBytes": 108127,
+      "fileName": "photos_57.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/67.jpg": {
+      "localPath": "/uploads/site/photos_67.jpg",
+      "sizeBytes": 172321,
+      "fileName": "photos_67.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/63.jpg": {
+      "localPath": "/uploads/site/photos_63.jpg",
+      "sizeBytes": 128433,
+      "fileName": "photos_63.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/66.jpg": {
+      "localPath": "/uploads/site/photos_66.jpg",
+      "sizeBytes": 108635,
+      "fileName": "photos_66.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/72.jpg": {
+      "localPath": "/uploads/site/photos_72.jpg",
+      "sizeBytes": 190484,
+      "fileName": "photos_72.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/76.jpg": {
+      "localPath": "/uploads/site/photos_76.jpg",
+      "sizeBytes": 142857,
+      "fileName": "photos_76.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/79.jpg": {
+      "localPath": "/uploads/site/photos_79.jpg",
+      "sizeBytes": 138822,
+      "fileName": "photos_79.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/69.jpg": {
+      "localPath": "/uploads/site/photos_69.jpg",
+      "sizeBytes": 123083,
+      "fileName": "photos_69.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/70.jpg": {
+      "localPath": "/uploads/site/photos_70.jpg",
+      "sizeBytes": 112496,
+      "fileName": "photos_70.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/74.jpg": {
+      "localPath": "/uploads/site/photos_74.jpg",
+      "sizeBytes": 215645,
+      "fileName": "photos_74.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/77.jpg": {
+      "localPath": "/uploads/site/photos_77.jpg",
+      "sizeBytes": 103294,
+      "fileName": "photos_77.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/73.jpg": {
+      "localPath": "/uploads/site/photos_73.jpg",
+      "sizeBytes": 199346,
+      "fileName": "photos_73.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/75.jpg": {
+      "localPath": "/uploads/site/photos_75.jpg",
+      "sizeBytes": 198363,
+      "fileName": "photos_75.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/78.jpg": {
+      "localPath": "/uploads/site/photos_78.jpg",
+      "sizeBytes": 151697,
+      "fileName": "photos_78.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/85.jpg": {
+      "localPath": "/uploads/site/photos_85.jpg",
+      "sizeBytes": 257378,
+      "fileName": "photos_85.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/82.jpg": {
+      "localPath": "/uploads/site/photos_82.jpg",
+      "sizeBytes": 127361,
+      "fileName": "photos_82.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/81.jpg": {
+      "localPath": "/uploads/site/photos_81.jpg",
+      "sizeBytes": 152823,
+      "fileName": "photos_81.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/80.jpg": {
+      "localPath": "/uploads/site/photos_80.jpg",
+      "sizeBytes": 125790,
+      "fileName": "photos_80.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/86.jpg": {
+      "localPath": "/uploads/site/photos_86.jpg",
+      "sizeBytes": 246105,
+      "fileName": "photos_86.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/84.jpg": {
+      "localPath": "/uploads/site/photos_84.jpg",
+      "sizeBytes": 198613,
+      "fileName": "photos_84.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/83.jpg": {
+      "localPath": "/uploads/site/photos_83.jpg",
+      "sizeBytes": 133183,
+      "fileName": "photos_83.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/87.jpg": {
+      "localPath": "/uploads/site/photos_87.jpg",
+      "sizeBytes": 230480,
+      "fileName": "photos_87.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/89.jpg": {
+      "localPath": "/uploads/site/photos_89.jpg",
+      "sizeBytes": 263686,
+      "fileName": "photos_89.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/88.jpg": {
+      "localPath": "/uploads/site/photos_88.jpg",
+      "sizeBytes": 216617,
+      "fileName": "photos_88.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/92.jpg": {
+      "localPath": "/uploads/site/photos_92.jpg",
+      "sizeBytes": 104441,
+      "fileName": "photos_92.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/97.jpg": {
+      "localPath": "/uploads/site/photos_97.jpg",
+      "sizeBytes": 110927,
+      "fileName": "photos_97.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/103.jpg": {
+      "localPath": "/uploads/site/photos_103.jpg",
+      "sizeBytes": 111907,
+      "fileName": "photos_103.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/98.jpg": {
+      "localPath": "/uploads/site/photos_98.jpg",
+      "sizeBytes": 125956,
+      "fileName": "photos_98.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/90.jpg": {
+      "localPath": "/uploads/site/photos_90.jpg",
+      "sizeBytes": 206727,
+      "fileName": "photos_90.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/93.jpg": {
+      "localPath": "/uploads/site/photos_93.jpg",
+      "sizeBytes": 107111,
+      "fileName": "photos_93.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/100.jpg": {
+      "localPath": "/uploads/site/photos_100.jpg",
+      "sizeBytes": 141220,
+      "fileName": "photos_100.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/96.jpg": {
+      "localPath": "/uploads/site/photos_96.jpg",
+      "sizeBytes": 118224,
+      "fileName": "photos_96.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/91.jpg": {
+      "localPath": "/uploads/site/photos_91.jpg",
+      "sizeBytes": 105645,
+      "fileName": "photos_91.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/102.jpg": {
+      "localPath": "/uploads/site/photos_102.jpg",
+      "sizeBytes": 158071,
+      "fileName": "photos_102.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/104.jpg": {
+      "localPath": "/uploads/site/photos_104.jpg",
+      "sizeBytes": 186174,
+      "fileName": "photos_104.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/210.jpg": {
+      "localPath": "/uploads/site/photos_210.jpg",
+      "sizeBytes": 656295,
+      "fileName": "photos_210.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/205.jpg": {
+      "localPath": "/uploads/site/photos_205.jpg",
+      "sizeBytes": 407006,
+      "fileName": "photos_205.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/202.jpg": {
+      "localPath": "/uploads/site/photos_202.jpg",
+      "sizeBytes": 467701,
+      "fileName": "photos_202.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/203.jpg": {
+      "localPath": "/uploads/site/photos_203.jpg",
+      "sizeBytes": 508993,
+      "fileName": "photos_203.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/204.jpg": {
+      "localPath": "/uploads/site/photos_204.jpg",
+      "sizeBytes": 359929,
+      "fileName": "photos_204.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/206.jpg": {
+      "localPath": "/uploads/site/photos_206.jpg",
+      "sizeBytes": 530083,
+      "fileName": "photos_206.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/208.jpg": {
+      "localPath": "/uploads/site/photos_208.jpg",
+      "sizeBytes": 560809,
+      "fileName": "photos_208.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/207.jpg": {
+      "localPath": "/uploads/site/photos_207.jpg",
+      "sizeBytes": 352165,
+      "fileName": "photos_207.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/209.jpg": {
+      "localPath": "/uploads/site/photos_209.jpg",
+      "sizeBytes": 483195,
+      "fileName": "photos_209.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/213.jpg": {
+      "localPath": "/uploads/site/photos_213.jpg",
+      "sizeBytes": 476156,
+      "fileName": "photos_213.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/211.jpg": {
+      "localPath": "/uploads/site/photos_211.jpg",
+      "sizeBytes": 463686,
+      "fileName": "photos_211.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/215.jpg": {
+      "localPath": "/uploads/site/photos_215.jpg",
+      "sizeBytes": 374841,
+      "fileName": "photos_215.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/214.jpg": {
+      "localPath": "/uploads/site/photos_214.jpg",
+      "sizeBytes": 204793,
+      "fileName": "photos_214.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/216.jpg": {
+      "localPath": "/uploads/site/photos_216.jpg",
+      "sizeBytes": 517726,
+      "fileName": "photos_216.jpg"
+    },
+    "/sites/newmidtowncairo/files/photos/212.jpg": {
+      "localPath": "/uploads/site/photos_212.jpg",
+      "sizeBytes": 264241,
+      "fileName": "photos_212.jpg"
+    }
+  },
+  "reviews": [
+    {
+      "name": "Cerbelli",
+      "date": "08.03.2024",
+      "country": "Argentina",
+      "headline": "Exceptional",
+      "comment": "Nice hotel I stayed at the hotel for 2 nights , during my stay I discovered a lot of things that make feel comfortable ( my home). In the beginning, when I made check in , I had been hosted well , it was a nice hospitality , made check in so fast. When I get inside the room , the room was spacious , big bed , beautiful terrace , wash room was so cool , blanket and sheets were very clean. There were also some of drinks inside the fridge inside the room ( not for free but with a good price) . I like it. In the second day : i had a unique breakfast that had been served by the girls there . The breakfast was so cool , like a jam , omelette, juice , cheese , yogurt...etc . By the day , we meet the manager Mahmoud that helped us a lot for making our stay so cool , he helped us to make a tour to Giza pyramids. Thank Alot Mahmoud. And I would like to thank the driver sherif and our tour guide tamer. And when you get out from the hotel , you can find everything is near to you restaurant , supermarket , cafe shop , the Egyptian museum , 10 minutes walking to the Nile . I would like Also to thank all the receptionists there . I really mean to mention all in the hotel , because they are a great staff , they are ready to help you at anytime."
+    },
+    {
+      "name": "Conrad",
+      "date": "06.03.2024",
+      "country": "Germany",
+      "headline": "Wonderful",
+      "comment": "The staff was very friendly, always available and looking to solve any eventual problem, not that there where any :) Cairo is a busy hub, so it is a bit noisy at night, but this is no matter where you stay I guess. Finally the Metro is in walking distance, some nice local places to smoke Shisha and have a tea are around the corner."
+    },
+    {
+      "name": "Aicha",
+      "date": "03.03.2024",
+      "country": "Lebanon",
+      "headline": "Excellent hotel in the heart of Cairo with friendly staff.",
+      "comment": "The hotel was great value for money with all that you need to feel home in Cairo. The room has special ambience lights and a wonderful view from the balcony and I enjoyed a delicious breakfast from my private balcony. What I loved the most was the friendly staff who were like a family, taking care of all details and providing me with needed guidance in a hectic city like Cairo. Excellent location in the heart of Cairo yet in a relatively quiet street. The hot shower with good water pressure was an added value. Special thanks to Mahmoud who provided me with great advice."
+    },
+    {
+      "name": "George",
+      "date": "27.02.2024",
+      "country": "United Kingdom",
+      "headline": "One of the best hostels + horseriding.",
+      "comment": "Midtown was clean, tidy and well presented, in contrast to many other accommodation options in Cairo, and not for a price greater than alternatives. The staff were great - thanks goes to Zeyad in particular for helping me to quickly sort an important issue. Furthermore, if you're interested in riding horses, this is the place to go. I travelled to Saqqara with the wonderful Nouran, who taught me how to ride in the Egyptian desert. That day I wasn't terribly good, but the following day I found myself on a horse again and was vastly improved at felt confident on a horse. So if you want to learn to ride, ask for Nouran!"
+    },
+    {
+      "name": "Adrienne",
+      "date": "24.01.2024",
+      "country": "USA",
+      "headline": "Wonderful",
+      "comment": "Breakfast was very good and served every morning. The beds were comfortable and the rooms were very clean. The staff was super friendly and happy to accommodate any request."
+    },
+    {
+      "name": "Eftychia",
+      "date": "23.01.2024",
+      "country": "Greece",
+      "headline": "Wonderful",
+      "comment": "The location was perfect, near Tahrir (around 10 min walking). The personnel was friendly, polite and helpful. Zeiad always answered on time at anything we needed. Thank you"
+    },
+    {
+      "name": "Madhuri",
+      "date": "10.01.2024",
+      "country": "United Kingdom",
+      "headline": "Amazing Egypt trip which Mamhoud organised for us and made a memorable trip for my family!!",
+      "comment": "Location , it's central to Cairo downtown. Easy commute via uber to all the hotspots in Cairo. The property itself is renovated to high standards and very new and very clean. We were taken care very well during our stay. We couldn't have breakfast so we were given a takeaway breakfast which was very helpful. Our host Mahmoud was amazing. Although we stayed only 1 night in this property Mahmoud took care of my 10 day Egypt trip. He created a custom made trip for my family according to my needs. Mahmoud organised our tours in Cairo, Aswan , Luxor and Hughada. The prices quoted were very reasonable and good value for money. The drivers and guides that Mahmoud sent us for our trips were some of the friendliest and amazing human beings we met on a trip. Special shout out to Belal , Damir , who take extra care of my daughters during pyramid visit. Rami, Adua and few other guides were amazing too in Aswan, luxor."
+    },
+    {
+      "name": "Breiffni",
+      "date": "07.01.2024",
+      "country": "Ireland",
+      "headline": "Perfect",
+      "comment": "Superbly located - only 10 minutes walk from Tahrir Square. Very responsive and helpful staff, especially Mahmoud. Fantastic breakfast."
+    },
+    {
+      "name": "Dejan",
+      "date": "05.01.2024",
+      "country": "Germany",
+      "headline": "Manager Mahmoud is the MVP.",
+      "comment": "When i was looking for a Hotel in Cairo, i was mainly looking for cheap places with a good location. I believe if you are going to visit a City like this, there are certain aspects that are not as important as other - such as how the building from the outside looks, if every corner of the room has been polished, how spacey the room is, and so on. You are going to stay here to sleep, and thats about it. You wont find a place similar to the Hilton, but definitely more than what you pay for. Why i eventually decided to book at this place, was because of several reviews on different websites, about the Manager \"Mahmoud\" being spoken of in the highest tones. And now, just a few hours after arriving back in my home country, I can say - noone of these reviews have promised too much. Minutes after booking his first text appeared on my phone. No matter if its 5pm or 3am, he would be there to help his guests in any way possible. A manager like him absolutely boosts a hotel like this onto a whole other level."
+    },
+    {
+      "name": "Margherita",
+      "date": "03.01.2024",
+      "country": "Italy",
+      "headline": "Cairo…what a really crowed city..too big!",
+      "comment": "The accomodation is in the centre of the Cairo close to Egyptian museum. Very friendly the staff and Mahmoud was very handsome and helpful arranging Tours in Cairo and taxi transfer."
+    },
+    {
+      "name": "Yousef",
+      "date": "03.01.2024",
+      "country": "United Kingdom",
+      "headline": "A great well priced hostel in Cairo",
+      "comment": "The property is very well located. Basic but clean characterful rooms. Great breakfast served on balcony. The entire team of staff especially Mahmoud and Migo were lovely and helped with local knowledge. The team could not do enough for you. We stayed at the start of our trip and again before we left Cairo. I would stay here again."
+    },
+    {
+      "name": "Frederico",
+      "date": "29.10.2023",
+      "country": "Portugal",
+      "headline": "A great place to stay in Cairo.",
+      "comment": "Hotel located right in the middle of downtown Cairo, so we can enjoy the best of the night of local life, and also located in a walk distance from mc Donald’s. The first floor of the building is under remodeling, but you can go straight to the fifth floor. The room is super clean, ac works good, and a extra shout out for the staff, who is incredibly nice, specially the owner and Mrwan, who helped us with our crazy schedule and also with medication when we need it."
+    },
+    {
+      "name": "Shymla",
+      "date": "23.10.2023",
+      "country": "Maldives",
+      "headline": "Exceptional",
+      "comment": "Mahmood was very kind and helpful He arranged the desert camping trip it was wonderful. The country is safe to travel. We 3 girls travelled through all egypt and it was safe and mahmood helped to arrange most of the transport. I recommend"
+    },
+    {
+      "name": "Frederico",
+      "date": "21.10.2023",
+      "country": "Portugal",
+      "headline": "Exceptional",
+      "comment": "The staff is very friendly and speak English. My husband wasn’t feeling good, and the staff provide a local medicine that helped him a lot! The Wi-Fi connection is perfect, and the location is really good, near to every thing we need."
+    },
+    {
+      "name": "Roxana",
+      "date": "29.09.2023",
+      "country": "Austria",
+      "headline": "Excellent stay and excellent manager",
+      "comment": "The hostel it’s very good located , close to everything by a walking distance . We had a problem at the airport because our laggage was left in Belgrad and the manager Mahmoud was so kind and helpful that he was calling the airport constantly to ask about our laggage, he informed me constantly about what’s happening and also texted me when he got the laggage because we were not there . Mahmoud it’s a very nice and extremely patient with any question you might have, he’s available at any time willing to help . For the stuff I would give 5+ stars ."
+    },
+    {
+      "name": "Rayhanah",
+      "date": "29.09.2023",
+      "country": "South Africa",
+      "headline": "Wonderful",
+      "comment": "The location of the hotel was very central, walking distance to shopping district and restaurants. The owner and staff of the hotel were very helpful and accomodating, from the time of booking the accom. Breakfast was delicious. Even though it's in the centre of the city, rooms were soundproof which allowed for a restful sleep."
+    },
+    {
+      "name": "Shady",
+      "date": "12.08.2023",
+      "country": "Netherlands",
+      "headline": "Best stay in Caïro",
+      "comment": "Staff, location and service was 10 out of 10. The owner of the hotel made an arrangement for us and the tour was really beautiful. Would recommend everyone to let Mahmoud book a tour for you because he hase fair prices and really good guides. The street was very quiet but the location was in central downtown so it was the the best of both worlds. Room was really clean and breakfast was excellent. Fresh mango, falafel and eggs were really nice. If i'll.go back to Caïro i'll make sure to stay here again and would recommend everyone to do so aswell. Don't hesitate about booking this place, just do it. Thank you for our wonderful stay."
+    }
+  ]
+}

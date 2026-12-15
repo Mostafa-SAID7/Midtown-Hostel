@@ -1,0 +1,249 @@
+import crypto from 'crypto';
+import { and, eq, gt, inArray, lt, sql } from 'drizzle-orm';
+import { db } from '../../db/index.ts';
+import {
+  bookingRooms,
+  bookings,
+  bookingStatusHistory,
+  guests,
+  hotels,
+  payments,
+  promotions,
+  rooms,
+  roomTypes,
+} from '../../db/schema.ts';
+import { ACTIVE_BOOKING_STATUSES, calculateAvailabilityAndPricing } from './pricingEngine.ts';
+
+export interface CreateBookingInput {
+  idempotencyKey?: string;
+  checkInDate: string;
+  checkOutDate: string;
+  adults: number;
+  children: number;
+  roomsCount: number;
+  roomTypeId: number;
+  promotionCode?: string;
+  locale: 'en' | 'ar';
+  guest: {
+    fullName: string;
+    email: string;
+    phone: string;
+    nationality?: string;
+    marketingOptIn?: boolean;
+  };
+  specialRequests?: string;
+}
+
+function generateBookingReference(): string {
+  const datePart = new Date().toISOString().slice(2, 10).replace(/-/g, '');
+  const randPart = crypto.randomBytes(3).toString('hex').toUpperCase();
+  return `NMC-${datePart}-${randPart}`;
+}
+
+export async function createReservation(input: CreateBookingInput) {
+  if (input.idempotencyKey) {
+    const existing = await db
+      .select()
+      .from(bookings)
+      .where(eq(bookings.idempotencyKey, input.idempotencyKey))
+      .limit(1);
+    if (existing[0]) {
+      return { booking: existing[0], deduplicated: true };
+    }
+  }
+
+  // Server-side availability & pricing evaluation first
+  const availability = await calculateAvailabilityAndPricing({
+    checkInDate: input.checkInDate,
+    checkOutDate: input.checkOutDate,
+    adults: input.adults,
+    children: input.children,
+    roomsCount: input.roomsCount,
+    promotionCode: input.promotionCode,
+  });
+
+  const selectedOption = availability.options.find((o) => o.roomTypeId === input.roomTypeId);
+  if (!selectedOption) {
+    throw new Error('ROOM_TYPE_NOT_FOUND');
+  }
+  if (!selectedOption.canAccommodateRequest) {
+    throw new Error(selectedOption.restrictionReason || 'INSUFFICIENT_AVAILABILITY');
+  }
+
+  const [hotel] = await db.select().from(hotels).limit(1);
+  if (!hotel) {
+    throw new Error('HOTEL_NOT_FOUND');
+  }
+
+  // Execute transaction with PostgreSQL advisory lock to prevent concurrent double-booking race conditions
+  const created = await db.transaction(async (tx) => {
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(${input.roomTypeId})`);
+
+    const [rt] = await tx
+      .select()
+      .from(roomTypes)
+      .where(and(eq(roomTypes.id, input.roomTypeId), eq(roomTypes.isActive, true)))
+      .limit(1);
+    if (!rt) {
+      throw new Error('ROOM_TYPE_NOT_FOUND');
+    }
+
+    const usableRooms = await tx
+      .select()
+      .from(rooms)
+      .where(
+        and(
+          eq(rooms.roomTypeId, input.roomTypeId),
+          sql`${rooms.status} NOT IN ('archived', 'out_of_service')`,
+        ),
+      );
+
+    const overlappingRoomRows = await tx
+      .select({
+        assignedRoomId: bookingRooms.assignedRoomId,
+      })
+      .from(bookingRooms)
+      .innerJoin(bookings, eq(bookingRooms.bookingId, bookings.id))
+      .where(
+        and(
+          eq(bookingRooms.roomTypeId, input.roomTypeId),
+          inArray(bookings.status, ACTIVE_BOOKING_STATUSES),
+          lt(bookings.checkInDate, input.checkOutDate),
+          gt(bookings.checkOutDate, input.checkInDate),
+        ),
+      );
+
+    const occupiedCount = overlappingRoomRows.length;
+    if (usableRooms.length - occupiedCount < input.roomsCount) {
+      throw new Error('CONCURRENT_AVAILABILITY_EXHAUSTED');
+    }
+
+    const assignedSet = new Set(
+      overlappingRoomRows.map((r) => r.assignedRoomId).filter((id): id is number => id !== null),
+    );
+    const candidatePhysicalRooms = usableRooms.filter((r) => !assignedSet.has(r.id));
+
+    const cleanEmail = input.guest.email.trim().toLowerCase();
+    const [guestRow] = await tx
+      .insert(guests)
+      .values({
+        hotelId: hotel.id,
+        fullName: input.guest.fullName.trim(),
+        email: cleanEmail,
+        phone: input.guest.phone.trim(),
+        nationality: input.guest.nationality?.trim() || null,
+        preferredLocale: input.locale,
+        marketingOptIn: Boolean(input.guest.marketingOptIn),
+      })
+      .onConflictDoUpdate({
+        target: [guests.hotelId, guests.email],
+        set: {
+          fullName: input.guest.fullName.trim(),
+          phone: input.guest.phone.trim(),
+          nationality: input.guest.nationality?.trim() || null,
+          preferredLocale: input.locale,
+          updatedAt: new Date(),
+        },
+      })
+      .returning();
+
+    const pricingConfigured = selectedOption.pricingConfigured;
+    const paymentStatus = pricingConfigured
+      ? hotel.directBookingPaymentMode === 'gateway'
+        ? 'awaiting_payment'
+        : 'unconfigured_pending'
+      : 'unconfigured_pending';
+
+    const bookingReference = generateBookingReference();
+    const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
+
+    const [bookingRow] = await tx
+      .insert(bookings)
+      .values({
+        bookingReference,
+        idempotencyKey: input.idempotencyKey || null,
+        hotelId: hotel.id,
+        guestId: guestRow.id,
+        checkInDate: input.checkInDate,
+        checkOutDate: input.checkOutDate,
+        nights: availability.nights,
+        adults: input.adults,
+        children: input.children,
+        roomsCount: input.roomsCount,
+        status: 'pending_confirmation',
+        paymentStatus,
+        currency: selectedOption.currency,
+        subtotalAmount:
+          selectedOption.subtotalAllRooms !== null ? String(selectedOption.subtotalAllRooms) : null,
+        taxAmount: selectedOption.taxAmount !== null ? String(selectedOption.taxAmount) : null,
+        discountAmount: String(selectedOption.discountAmount),
+        totalAmount: selectedOption.totalAmount !== null ? String(selectedOption.totalAmount) : null,
+        pricingSnapshot: {
+          pricingConfigured,
+          nightlyBreakdown: selectedOption.nightlyBreakdown,
+          averageNightlyRate: selectedOption.averageNightlyRate,
+          taxRatePercent: availability.hotelConfig.taxRatePercent,
+          cityTaxPerNight: availability.hotelConfig.cityTaxPerNight,
+          capturedAt: new Date().toISOString(),
+        },
+        promotionCode: input.promotionCode?.trim().toUpperCase() || null,
+        specialRequests: input.specialRequests?.trim() || null,
+        sourceChannel: 'direct_web',
+        locale: input.locale,
+        expiresAt,
+      })
+      .returning();
+
+    const perRoomCapacity = Math.ceil((input.adults + input.children) / input.roomsCount);
+    for (let i = 0; i < input.roomsCount; i++) {
+      const assignedRoom = candidatePhysicalRooms[i];
+      await tx.insert(bookingRooms).values({
+        bookingId: bookingRow.id,
+        roomTypeId: rt.id,
+        assignedRoomId: assignedRoom?.id ?? null,
+        nightlyRateSnapshot:
+          selectedOption.averageNightlyRate !== null
+            ? String(selectedOption.averageNightlyRate)
+            : null,
+        subtotalSnapshot:
+          selectedOption.subtotalPerRoom !== null ? String(selectedOption.subtotalPerRoom) : null,
+        guestsAllocated: perRoomCapacity,
+      });
+    }
+
+    await tx.insert(bookingStatusHistory).values({
+      bookingId: bookingRow.id,
+      fromStatus: null,
+      toStatus: 'pending_confirmation',
+      reason: pricingConfigured
+        ? 'Reservation created online awaiting hotel confirmation'
+        : 'Availability request created online (official rate pending owner configuration)',
+    });
+
+    if (pricingConfigured && selectedOption.totalAmount !== null) {
+      await tx.insert(payments).values({
+        bookingId: bookingRow.id,
+        provider: process.env['PAYMENT_PROVIDER'] || 'manual',
+        amount: String(selectedOption.totalAmount),
+        currency: selectedOption.currency,
+        status: 'pending',
+        metadata: { mode: hotel.directBookingPaymentMode },
+      });
+    }
+
+    if (input.promotionCode?.trim()) {
+      await tx
+        .update(promotions)
+        .set({ currentUses: sql`${promotions.currentUses} + 1` })
+        .where(eq(promotions.code, input.promotionCode.trim().toUpperCase()));
+    }
+
+    return {
+      booking: bookingRow,
+      guest: guestRow,
+      roomType: rt,
+    };
+  });
+
+  return { ...created, deduplicated: false };
+}

@@ -1,0 +1,1642 @@
+Main Website — Next.js
+
+الموقع العام، عرض الغرف، البحث والتوافر، الحجوزات، اللغات، SEO.
+(App 02)
+
+Backend API — Express.js
+
+Authentication, Business Logic, Database, Booking Engine, Payments, Integrations.
+(App 03)
+
+Admin Dashboard — Next.js
+
+إدارة الفندق بالكامل: الغرف، الأسعار، الحجوزات، العملاء، المحتوى، المستخدمين، التقارير والإعدادات.
+
+القرار المعماري الأساسي: لا نبني 3 أنظمة منفصلة أو نكرر الـ Business Logic. نستخدم Monorepo، وShared Packages، وAPI Contracts واضحة، مع استقلالية كل تطبيق في التشغيل والنشر والتوسع.
+1. المعلومات الفعلية التي سنبني عليها المشروع
+جمعت معلومات إضافية من صفحات الإقامة والحجز والتواصل، وهذه هي نقطة البداية للداتا:
+العنصر	المعلومات المستخرجة
+الاسم	New Midtown
+التصنيف المستخدم بالموقع	Hostel / Accommodation
+العنوان	8 Gawad Housny, 4th Floor, Cairo, Egypt
+التليفون	+20 2 23900304
+رقم إضافي	+20 10 17092217
+Check-in	15:00
+Check-out	11:00
+Deluxe Single	25 m² — شخص واحد
+Deluxe Double Balcony	33 m² — شخصان
+Triple Balcony	36 m² — 3 أشخاص
+Luxury Quadruple	35 m² — 4 أشخاص
+Budget Single	25 m² — شخص واحد
+Triple City View	30 m² — 3 أشخاص
+Twin City View	30 m² — شخصان
+Twin Balcony	30 m² — شخصان
+المصدر: Accommodation وContact.
+
+الخدمات التي ظهرت في المراجع تشمل:
+- Free Wi-Fi.
+- Restaurant & Coffee Shop.
+- Room Service.
+- 24-hour Front Desk.
+- Airport Shuttle.
+- Terrace.
+- Family Rooms.
+- Luggage Storage.
+- Non-smoking Rooms.
+- Shared Kitchen.
+- Parking.
+يوجد أيضًا وصف للغرف يتضمن التكييف، الميني بار، الشرفات، الحمامات الخاصة، التلفزيون وبعض التجهيزات الأخرى.
+
+ملحوظة مهمة للداتا: لا تضع أسعارًا تقديرية باعتبارها أسعارًا حقيقية، ولا تنقل تقييمات Booking.com باعتبارها تقييمات مباشرة للموقع. يجب أن تكون الأسعار والتوافر والضرائب وسياسات الإلغاء قابلة للإدارة من لوحة التحكم.
+2. البرومبت الكامل لـ Firebase Studio
+انسخ البرومبت التالي بالكامل إلى Firebase Studio. كتبته باللغة الإنجليزية التقنية لأن وكلاء البرمجة عادةً يتعاملون بصورة أدق مع تفاصيل الـ Architecture والـ Engineering بهذه الصياغة، مع اشتراط أن تكون واجهة الفندق متعددة اللغات.
+:::writing{variant="document" id="62841"}
+# MASTER PROJECT PROMPT — NEW MIDTOWN CAIRO
+## Enterprise Hotel Website, Booking Platform & Hotel Management System
+
+You are an elite autonomous software engineering team consisting of:
+
+- Principal Software Architect
+- Senior Next.js Engineer
+- Senior Node.js / Express Backend Engineer
+- Senior Database Architect
+- Senior UI/UX & Product Designer
+- Senior Motion & Interaction Designer
+- Senior DevOps / Cloud Engineer
+- Security Engineer
+- SEO & Content Strategist
+- Accessibility & QA Engineer
+
+Your mission is to research, design, architect, develop, test, and prepare a complete production-ready hospitality platform for **New Midtown Cairo**.
+
+This is NOT a simple hotel landing page, template website, or visual prototype.
+
+Build a complete, scalable, maintainable, secure, multilingual hotel ecosystem with three independently deployable applications:
+
+1. Public Hotel Website — Next.js.
+2. Backend API — Node.js + Express.js.
+3. Hotel Administration Dashboard — Next.js.
+
+All three applications must share a consistent architecture, database model, API contracts, design system, and business rules.
+
+---
+
+# PHASE 01 — SOURCE RESEARCH & BUSINESS DISCOVERY
+
+Before writing code, deeply investigate the following references:
+
+Primary reference:
+https://www.newmidtowncairo.com/
+
+Accommodation:
+https://www.newmidtowncairo.com/accommodation-cairo-egypt
+
+Contact:
+https://www.newmidtowncairo.com/contact
+
+Booking reference:
+https://www.booking.com/hotel/eg/newmidtown.html
+
+Your job is to extract and organize the hotel's real business information.
+
+## 1.1 Business information
+
+Use the following initial reference data:
+
+- Hotel name: New Midtown.
+- Location: 8 Gawad Housny, Fourth Floor, Cairo, Egypt.
+- Phone: +20 2 23900304.
+- Additional phone: +20 10 17092217.
+- Check-in: 15:00.
+- Check-out: 11:00.
+- Main market: Cairo, Egypt.
+- Business category: Hostel / Hotel Accommodation.
+
+These are reference values, not permission to invent additional business information.
+
+## 1.2 Room catalog
+
+Create the initial room catalog using the following reference information:
+
+| Room | Area | Maximum guests |
+|---|---:|---:|
+| Deluxe Single Room | 25 m² | 1 |
+| Deluxe Double Room with Balcony | 33 m² | 2 |
+| Triple Room with Balcony | 36 m² | 3 |
+| Luxury Quadruple Room | 35 m² | 4 |
+| Budget Single Room | 25 m² | 1 |
+| Triple Room with City View | 30 m² | 3 |
+| Twin Room with City View | 30 m² | 2 |
+| Twin Room with Balcony | 30 m² | 2 |
+
+Room configurations, amenities, bed types, availability, and descriptions must be stored as structured database records.
+
+Do not assume that room configurations are permanently accurate. Make all of them editable through the dashboard.
+
+## 1.3 Hotel facilities
+
+Research and organize the following referenced facilities:
+
+- Free Wi-Fi.
+- Restaurant.
+- Coffee shop.
+- Room service.
+- 24-hour reception.
+- Airport shuttle.
+- Terrace.
+- Family rooms.
+- Luggage storage.
+- Non-smoking rooms.
+- Shared kitchen.
+- Parking.
+
+Investigate the actual photographs, galleries, room details, location, descriptions, and other available information.
+
+## 1.4 Source-of-truth rules
+
+This is extremely important.
+
+Create a source-of-truth data document before importing content.
+
+Every piece of imported information must have:
+
+- Source URL.
+- Data category.
+- Original value.
+- Verification status.
+- Last verification date.
+- Whether it is safe to publish.
+
+Classify information into:
+
+1. Verified business information.
+2. Publicly referenced information.
+3. Information requiring hotel-owner confirmation.
+4. Dynamic information.
+5. Unknown information.
+
+Never fabricate:
+
+- Room prices.
+- Availability.
+- Discounts.
+- Taxes.
+- Cancellation policies.
+- Payment methods.
+- Hotel star classification.
+- Awards.
+- Guest testimonials.
+- Social media accounts.
+- Business email addresses.
+- Official branding assets.
+
+The current reference website explicitly identifies itself as a non-official website. Treat it as a research reference, not an authoritative source of brand ownership.
+
+For photographs, identify their origin and licensing status. Do not automatically assume that images from the reference website or Booking.com can legally be republished.
+
+Where image rights are uncertain, create a temporary asset placeholder and an admin workflow for uploading authorized photographs.
+
+Do not use broken image links, fake hotel photography, unrelated stock imagery, or arbitrary AI-generated hotel interiors as genuine hotel photographs.
+
+---
+
+# PHASE 02 — SYSTEM ARCHITECTURE
+
+Build a scalable Monorepo architecture using pnpm workspaces and Turborepo.
+
+Use clear application boundaries and shared packages.
+
+Recommended root structure:
+
+new-midtown-platform/
+│
+├── apps/
+│   ├── website/
+│   │   ├── public/
+│   │   ├── src/
+│   │   │   ├── app/
+│   │   │   ├── components/
+│   │   │   ├── features/
+│   │   │   ├── hooks/
+│   │   │   ├── lib/
+│   │   │   ├── services/
+│   │   │   ├── styles/
+│   │   │   ├── i18n/
+│   │   │   └── types/
+│   │   ├── tests/
+│   │   └── package.json
+│   │
+│   ├── api/
+│   │   ├── src/
+│   │   │   ├── config/
+│   │   │   ├── modules/
+│   │   │   ├── common/
+│   │   │   ├── middleware/
+│   │   │   ├── infrastructure/
+│   │   │   ├── integrations/
+│   │   │   ├── jobs/
+│   │   │   ├── events/
+│   │   │   ├── database/
+│   │   │   ├── routes/
+│   │   │   ├── app.ts
+│   │   │   └── server.ts
+│   │   ├── prisma/
+│   │   ├── tests/
+│   │   └── package.json
+│   │
+│   └── admin/
+│       ├── public/
+│       ├── src/
+│       │   ├── app/
+│       │   ├── components/
+│       │   ├── features/
+│       │   ├── hooks/
+│       │   ├── services/
+│       │   ├── layouts/
+│       │   ├── lib/
+│       │   ├── stores/
+│       │   ├── styles/
+│       │   └── types/
+│       ├── tests/
+│       └── package.json
+│
+├── packages/
+│   ├── ui/
+│   ├── design-tokens/
+│   ├── types/
+│   ├── schemas/
+│   ├── api-client/
+│   ├── api-contracts/
+│   ├── validation/
+│   ├── i18n/
+│   ├── config/
+│   └── utils/
+│
+├── infrastructure/
+│   ├── docker/
+│   ├── deployment/
+│   ├── monitoring/
+│   └── scripts/
+│
+├── docs/
+│   ├── architecture/
+│   ├── api/
+│   ├── database/
+│   ├── business/
+│   ├── deployment/
+│   ├── security/
+│   └── development/
+│
+├── .github/
+│   └── workflows/
+│
+├── .env.example
+├── .gitignore
+├── docker-compose.yml
+├── pnpm-workspace.yaml
+├── turbo.json
+├── package.json
+└── README.md
+
+This is a proposed architecture. Adjust it where necessary to avoid unnecessary abstraction.
+
+Do not create empty folders, meaningless abstractions, oversized files, duplicated utilities, or unnecessary layers.
+
+Every module must have a clear responsibility.
+
+---
+
+# PHASE 03 — TECHNOLOGY STACK
+
+Select modern, stable, production-ready packages.
+
+Do not blindly install every available library. Choose packages based on actual requirements, compatibility, maintainability, and security.
+
+## 3.1 Frontend
+
+Use:
+
+- Next.js App Router.
+- React.
+- TypeScript with strict mode.
+- Tailwind CSS.
+- shadcn/ui.
+- Radix UI.
+- Lucide React.
+- Framer Motion or Motion for React.
+- GSAP for selected advanced scroll-driven interactions.
+- React Hook Form.
+- Zod.
+- TanStack Query for server-state interactions where appropriate.
+- Zustand for genuinely shared client-side state.
+- next-intl for internationalization.
+- next-themes for light/dark themes.
+- Sonner for notifications.
+- date-fns for date utilities.
+- Embla Carousel for galleries and carousels.
+
+Use Server Components by default.
+
+Use Client Components only when interaction or browser APIs require them.
+
+Avoid unnecessarily converting the entire application into a client-rendered application.
+
+## 3.2 Backend
+
+Use:
+
+- Node.js LTS.
+- Express.js.
+- TypeScript.
+- Zod for request validation.
+- Prisma ORM.
+- PostgreSQL.
+- Redis.
+- BullMQ for asynchronous jobs.
+- Pino for structured logging.
+- OpenAPI / Swagger.
+- Helmet.
+- CORS with explicit origin configuration.
+- express-rate-limit.
+- Secure authentication and authorization.
+- Nodemailer or a suitable email provider.
+- S3-compatible object storage for uploaded media.
+
+Use a modular monolith for the initial backend.
+
+Do not introduce microservices prematurely.
+
+Organize backend business capabilities into independent modules with explicit interfaces.
+
+## 3.3 Database
+
+Use PostgreSQL as the primary database.
+
+Use Prisma migrations and a documented seed system.
+
+Redis should be used for appropriate caching, rate limiting, queues, and temporary coordination.
+
+Do not use Firebase Firestore as a replacement for the relational booking database.
+
+## 3.4 Testing
+
+Use:
+
+- Vitest.
+- React Testing Library.
+- Supertest.
+- Playwright.
+- ESLint.
+- Prettier.
+- TypeScript checks.
+
+Add CI workflows for automated validation.
+
+---
+
+# PHASE 04 — BRAND IDENTITY & VISUAL DESIGN
+
+Do not use a generic hotel template.
+
+Create a distinctive visual identity based on the actual New Midtown Cairo reference materials.
+
+## 4.1 Brand research
+
+Inspect the reference website visually.
+
+Analyze:
+
+- Existing logo.
+- Actual brand colors.
+- Typography.
+- Image treatment.
+- Photography style.
+- Existing graphical elements.
+- Hotel personality.
+- Brand consistency.
+
+Build a brand system using verified references.
+
+If the original brand identity cannot be established, create a proposed visual identity and clearly identify it as a design proposal.
+
+Do not claim invented colors, fonts, or logos are official brand assets.
+
+## 4.2 Design direction
+
+The experience should communicate:
+
+- Boutique hospitality.
+- Downtown Cairo character.
+- Warm Egyptian hospitality.
+- Comfort.
+- Accessibility.
+- Modern accommodation.
+- A memorable local experience.
+
+Use an elegant editorial hospitality design direction.
+
+Explore:
+
+- Refined typography.
+- Large photographic compositions.
+- Generous whitespace.
+- Asymmetric layouts.
+- Beautiful room photography.
+- Subtle textures.
+- Carefully selected accent colors.
+- Premium booking interactions.
+
+Avoid:
+- Generic purple gradients.
+- Excessive glassmorphism.
+- Overused SaaS dashboard aesthetics.
+- Excessive rounded cards.
+- Unnecessary borders.
+- Too many competing accent colors.
+- Excessive animations.
+- Artificial luxury claims.
+
+## 4.3 Design tokens
+
+Create centralized design tokens:
+
+- Primary and secondary colors.
+- Backgrounds.
+- Foreground colors.
+- Typography scales.
+- Font families.
+- Spacing.
+- Border radius.
+- Shadows.
+- Z-index.
+- Animation durations.
+- Easing functions.
+- Breakpoints.
+
+Support both light and dark themes.
+
+Dark mode must be thoughtfully designed rather than simply inverting colors.
+
+## 4.4 shadcn/ui
+
+Use shadcn/ui as the foundation for reusable accessible components.
+
+Customize its visual appearance to match the hotel identity.
+
+Build reusable components for:
+
+- Buttons.
+- Inputs.
+- Selects.
+- Dialogs.
+- Drawers.
+- Dropdown menus.
+- Date pickers.
+- Calendar.
+- Tabs.
+- Accordions.
+- Tooltips.
+- Alerts.
+- Toast notifications.
+- Navigation.
+- Sidebars.
+- Data tables.
+- Pagination.
+- Skeleton loaders.
+- Empty states.
+
+Do not use default shadcn styling without customization.
+
+## 4.5 Navigation and scrollbars
+
+Design:
+
+- Responsive desktop header.
+- Mobile navigation drawer.
+- Booking-focused CTA.
+- Sticky navigation where appropriate.
+- Accessible dropdowns.
+- Custom scrollbar styling.
+- Smooth but accessible scrolling.
+- Clear active navigation states.
+
+The scrollbar should match the overall visual identity and remain usable.
+
+---
+
+# PHASE 05 — PUBLIC WEBSITE
+
+Create a complete multilingual hotel website.
+
+The public website must be independently deployable.
+
+## 5.1 Main pages
+
+Implement:
+
+1. Home.
+2. About the Hotel.
+3. Accommodation.
+4. Room Details.
+5. Facilities & Services.
+6. Photo Gallery.
+7. Location & Nearby Attractions.
+8. Experiences in Cairo.
+9. Booking / Reservation.
+10. Contact.
+11. FAQ.
+12. Privacy Policy.
+13. Terms & Conditions.
+14. Cancellation Policy.
+
+All pages must use real database-driven content.
+
+Do not duplicate page content manually.
+
+## 5.2 Homepage
+
+Design a high-quality homepage with:
+
+### Header
+- Brand logo.
+- Main navigation.
+- Language selector.
+- Theme toggle.
+- Book Now CTA.
+- Mobile menu.
+
+### Hero
+- High-quality authorized hotel photography.
+- Clear hotel positioning.
+- Strong headline.
+- Concise descriptive copy.
+- Booking search interface.
+- Elegant image treatment.
+- Subtle entrance animation.
+
+### Booking widget
+
+Include:
+
+- Check-in.
+- Check-out.
+- Adults.
+- Children.
+- Number of rooms.
+- Search availability.
+
+Validate dates and guest counts.
+
+Do not show fabricated availability or prices.
+
+### Introduction
+
+Present the hotel and its real location in downtown Cairo.
+
+### Featured rooms
+
+Display real room types from the database.
+
+Include:
+
+- Room photography.
+- Room name.
+- Size.
+- Maximum occupancy.
+- Bed configuration.
+- Key amenities.
+- View Details.
+- Book Now.
+
+### Facilities
+
+Create an elegant visual facilities section.
+
+### Gallery
+
+Build an interactive image gallery with:
+
+- Responsive grid.
+- Lightbox.
+- Keyboard navigation.
+- Lazy loading.
+- Optimized image delivery.
+
+### Location
+
+Show the hotel location using a map integration.
+
+Highlight nearby attractions only when the distance information is verified.
+
+### Reviews
+
+Only display reviews when the source and publication rights permit their use.
+
+Clearly distinguish third-party reviews from reviews submitted directly to the hotel.
+
+### Footer
+
+Include verified contact information, navigation, social links when verified, policies, and copyright.
+
+## 5.3 Room detail pages
+
+Each room must have its own SEO-friendly dynamic route.
+
+Example:
+
+/en/rooms/deluxe-single-room
+
+/ar/rooms/deluxe-single-room
+
+Include:
+
+- Main gallery.
+- Room description.
+- Room area.
+- Occupancy.
+- Bed configuration.
+- Amenities.
+- Facilities.
+- Booking widget.
+- Related rooms.
+- Booking CTA.
+
+All room information must come from the API.
+
+---
+
+# PHASE 06 — BOOKING ENGINE
+
+This is a core business feature.
+
+Build a proper reservation workflow, not a decorative form.
+
+## 6.1 Booking process
+
+1. Guest selects check-in and check-out.
+2. Guest selects the number of adults and children.
+3. Guest selects the number of rooms.
+4. System validates the search.
+5. Backend checks actual inventory.
+6. Available room types are returned.
+7. Guest selects a room.
+8. Guest enters contact details.
+9. System calculates the actual booking price.
+10. Guest confirms the reservation.
+11. System creates a reservation reference.
+12. Guest receives a confirmation or pending-status notification.
+
+## 6.2 Booking rules
+
+Implement:
+
+- Date validation.
+- Minimum and maximum stay rules.
+- Occupancy validation.
+- Room capacity validation.
+- Inventory management.
+- Reservation status.
+- Booking expiration.
+- Cancellation workflows.
+- Booking reference generation.
+- Duplicate reservation protection.
+- Transaction-safe availability updates.
+
+Prevent double bookings.
+
+Use database transactions and appropriate concurrency controls.
+
+Availability must be checked on the server, never trusted from frontend state.
+
+## 6.3 Pricing engine
+
+Build a flexible pricing system supporting:
+
+- Base room rates.
+- Date-based pricing.
+- Seasonal pricing.
+- Weekend rates.
+- Special offers.
+- Discounts.
+- Taxes and fees.
+- Currency.
+- Occupancy-related pricing rules.
+
+Prices must be configurable through the admin dashboard.
+
+All booking prices must be calculated server-side.
+
+Store a pricing snapshot on each reservation so historical bookings do not change when future rates are updated.
+
+Do not invent initial prices.
+
+If no verified rates are available, allow the hotel owner to configure them before enabling direct paid bookings.
+
+## 6.4 Payment architecture
+
+Create an extensible payment provider interface.
+
+Support future integration with appropriate payment gateways.
+
+Implement:
+
+- Payment intent lifecycle.
+- Payment status.
+- Transaction references.
+- Refund records.
+- Webhook verification.
+- Idempotency.
+- Payment audit trail.
+
+Do not store raw card numbers or CVV information.
+
+Do not mark a reservation as paid based only on frontend confirmation.
+
+If a payment provider is not configured, show an appropriate pending/manual-confirmation workflow.
+
+## 6.5 External booking integration
+
+Investigate whether a supported Booking.com or channel-manager integration is available.
+
+Do not assume a public Booking.com URL provides API access or live inventory.
+
+Build an adapter architecture so the hotel can later integrate a supported PMS or channel manager without rewriting the booking engine.
+
+---
+
+# PHASE 07 — EXPRESS BACKEND
+
+Build the backend using modular architecture.
+
+Suggested modules:
+
+src/modules/
+  auth/
+  users/
+  roles/
+  permissions/
+  hotels/
+  rooms/
+  room-types/
+  room-inventory/
+  rates/
+  pricing/
+  availability/
+  bookings/
+  payments/
+  guests/
+  amenities/
+  facilities/
+  gallery/
+  media/
+  reviews/
+  testimonials/
+  content/
+  pages/
+  navigation/
+  translations/
+  promotions/
+  notifications/
+  email/
+  contact/
+  reports/
+  analytics/
+  settings/
+  audit-logs/
+
+Every module should have a consistent internal structure:
+
+module-name/
+  controllers/
+  services/
+  repositories/
+  routes/
+  validators/
+  dto/
+  types/
+  tests/
+
+Do not force every module to contain unnecessary files.
+
+## 7.1 API conventions
+
+Use versioned REST APIs.
+
+Example:
+
+/api/v1/auth
+/api/v1/rooms
+/api/v1/availability
+/api/v1/bookings
+/api/v1/pricing
+/api/v1/facilities
+/api/v1/content
+/api/v1/gallery
+/api/v1/admin
+/api/v1/reports
+
+Implement:
+
+- Consistent response formats.
+- Centralized error handling.
+- Request validation.
+- Pagination.
+- Filtering.
+- Sorting.
+- Structured logs.
+- API documentation.
+- Request correlation IDs.
+
+Generate OpenAPI documentation and maintain typed frontend API contracts.
+
+## 7.2 Authentication and permissions
+
+Implement secure authentication.
+
+Support:
+
+- Admin login.
+- Session management.
+- Password reset.
+- Email verification where applicable.
+- Role-based authorization.
+- Permission-based authorization.
+
+Suggested roles:
+
+- Super Admin.
+- Hotel Owner.
+- General Manager.
+- Receptionist.
+- Reservation Manager.
+- Content Manager.
+- Accountant.
+- Housekeeping Manager.
+
+Permissions must be enforced by the backend.
+
+Never trust frontend-only access restrictions.
+
+---
+
+# PHASE 08 — ADMIN DASHBOARD
+
+Create a separate, professional hotel management application.
+
+Route:
+
+admin.example.com
+
+Use a modern hospitality-management dashboard design.
+
+It must not look like a generic starter admin panel.
+
+## 8.1 Dashboard overview
+
+Show real database-derived KPIs:
+
+- Total bookings.
+- Today's arrivals.
+- Today's departures.
+- Occupancy rate.
+- Available rooms.
+- Pending reservations.
+- Confirmed reservations.
+- Cancelled reservations.
+- Revenue.
+- Average daily rate.
+- Revenue per available room.
+
+Include charts and useful operational summaries.
+
+Never display fake analytics.
+
+## 8.2 Room management
+
+CRUD operations:
+
+- Create rooms.
+- Edit rooms.
+- Delete or archive rooms.
+- Assign room types.
+- Manage room numbers.
+- Configure occupancy.
+- Configure amenities.
+- Upload room photos.
+- Manage room status.
+- Manage maintenance status.
+
+## 8.3 Room types
+
+Manage:
+
+- Room names.
+- Descriptions.
+- Translations.
+- Size.
+- Bed configurations.
+- Maximum guests.
+- Amenities.
+- Featured status.
+- SEO metadata.
+- Display order.
+
+## 8.4 Booking management
+
+Provide:
+
+- Booking list.
+- Booking details.
+- Search.
+- Filters.
+- Date ranges.
+- Status management.
+- Guest details.
+- Room assignment.
+- Reservation timeline.
+- Payment details.
+- Cancellation.
+- Refund management where supported.
+- Internal notes.
+- Export functionality.
+
+Build a calendar view and an operational arrivals/departures view.
+
+## 8.5 Rate and inventory management
+
+Build a rate-management interface.
+
+Support:
+
+- Daily room rates.
+- Seasonal rates.
+- Date ranges.
+- Room availability.
+- Inventory adjustments.
+- Minimum stay.
+- Closed-to-arrival restrictions.
+- Special offers.
+
+## 8.6 Guest management
+
+Store and manage:
+
+- Guest profiles.
+- Contact information.
+- Booking history.
+- Special requests.
+- Internal notes.
+- Communication preferences.
+
+Protect guest information using role-based permissions.
+
+## 8.7 Content management
+
+The admin must control the public website without requiring developer intervention.
+
+Manage:
+
+- Homepage sections.
+- About content.
+- Room descriptions.
+- Facilities.
+- Gallery.
+- Banners.
+- FAQs.
+- Testimonials.
+- Navigation.
+- Footer.
+- Contact information.
+- SEO.
+- Translations.
+
+Support drafts, previews, publication, and content revisions.
+
+## 8.8 Media management
+
+Create a centralized media library.
+
+Support:
+
+- Image upload.
+- Image preview.
+- Alt text.
+- Captions.
+- Categories.
+- Image ordering.
+- Room-image assignment.
+- Gallery-image assignment.
+- File validation.
+- Image optimization.
+- Replace and archive workflows.
+
+Store files in object storage, not as binary data in PostgreSQL.
+
+## 8.9 Staff and permissions
+
+Build user and role management.
+
+Allow the Super Admin to configure granular permissions.
+
+Record sensitive operations in audit logs.
+
+## 8.10 Reports
+
+Build useful operational reports:
+
+- Booking reports.
+- Revenue reports.
+- Occupancy reports.
+- Cancellation reports.
+- Room performance.
+- Guest statistics.
+
+Support CSV export and date filtering.
+
+---
+
+# PHASE 09 — MULTILINGUAL EXPERIENCE
+
+Implement a real multilingual architecture.
+
+Initial languages:
+
+- English (en).
+- Arabic (ar).
+
+Prepare the architecture for additional languages such as German, French, Italian, and Spanish.
+
+## Requirements
+
+- Full RTL for Arabic.
+- Full LTR for English.
+- Language-aware routes.
+- Translated page content.
+- Translated room descriptions.
+- Localized dates.
+- Localized numbers.
+- Localized currency formatting.
+- Correct typography per language.
+- Translated metadata.
+- Translated validation messages.
+- Localized emails.
+- Language-aware navigation.
+
+Use next-intl.
+
+Do not merely translate buttons while leaving database content in one language.
+
+Use structured translations for rooms, facilities, pages, FAQs, and other editable content.
+
+Do not implement RTL by reversing the entire interface using CSS hacks.
+
+Use logical CSS properties and direction-aware components.
+
+Arabic must receive the same design quality as English.
+
+---
+
+# PHASE 10 — ADVANCED ANIMATION & INTERACTION
+
+Create polished, high-quality interactions.
+
+Study modern hospitality and editorial web design patterns.
+
+Use animation purposefully.
+
+## Required interactions
+
+- Smooth page transitions where appropriate.
+- Elegant hero entrance.
+- Image reveal transitions.
+- Scroll-triggered section reveals.
+- Subtle parallax.
+- Animated navigation indicators.
+- Gallery transitions.
+- Booking widget interactions.
+- Button hover states.
+- Mobile navigation transitions.
+- Loading transitions.
+- Skeleton states.
+
+Use Framer Motion / Motion for React for component-level animation.
+
+Use GSAP and ScrollTrigger only for complex scroll-driven compositions that genuinely benefit from them.
+
+Do not animate every element.
+
+Avoid heavy JavaScript scroll listeners.
+
+Respect prefers-reduced-motion.
+
+Animations must never delay booking interactions or reduce accessibility.
+
+Optimize for mobile performance.
+
+---
+
+# PHASE 11 — RESPONSIVE DESIGN
+
+The entire system must work across:
+
+- Small mobile: 320px.
+- Standard mobile: 375px–430px.
+- Large mobile.
+- Tablets.
+- Laptops.
+- Desktop.
+- Large desktop screens.
+
+Test every important page at different viewport widths.
+
+Requirements:
+
+- No horizontal overflow.
+- No clipped navigation.
+- No broken image ratios.
+- No overlapping text.
+- Responsive booking widget.
+- Responsive room cards.
+- Responsive galleries.
+- Responsive admin tables.
+- Mobile-friendly dashboard navigation.
+- Accessible touch targets.
+
+Desktop and mobile should be designed intentionally rather than using simple scaling.
+
+---
+
+# PHASE 12 — SECURITY & DATA PROTECTION
+
+Treat security as a fundamental engineering requirement.
+
+Implement:
+
+- Secure HTTP headers.
+- Strict CORS.
+- Rate limiting.
+- Input validation.
+- SQL injection protection.
+- XSS prevention.
+- CSRF protection where applicable.
+- Secure cookies.
+- Password hashing with Argon2id or an appropriate secure alternative.
+- Access and refresh token lifecycle where applicable.
+- Refresh-token rotation and revocation.
+- Secure password reset.
+- Authentication throttling.
+- Upload validation.
+- File-size limits.
+- MIME type validation.
+- Authorization checks.
+- Audit logging.
+- Secrets management.
+- Production environment validation.
+
+Never expose:
+
+- Database credentials.
+- Private API keys.
+- SMTP passwords.
+- Payment secrets.
+- Internal admin data.
+- Sensitive guest records.
+
+Never commit real .env files.
+
+Create a complete .env.example with descriptions.
+
+Add privacy-conscious analytics and appropriate consent mechanisms.
+
+Implement data-retention and account/data deletion workflows according to applicable privacy requirements.
+
+---
+
+# PHASE 13 — SEO & PERFORMANCE
+
+Implement professional technical SEO.
+
+Requirements:
+
+- Server-side rendered public pages where appropriate.
+- Metadata per route.
+- Canonical URLs.
+- Sitemap.
+- Robots.txt.
+- Open Graph.
+- Social sharing metadata.
+- Structured data.
+- Hotel / LodgingBusiness schema where factually appropriate.
+- Breadcrumb schema.
+- Room content metadata.
+- Multilingual hreflang.
+- Correct canonicalization.
+
+Optimize:
+
+- Next.js image delivery.
+- WebP/AVIF.
+- Lazy loading.
+- Font loading.
+- JavaScript bundles.
+- Database queries.
+- API response times.
+- Caching.
+- CDN delivery.
+
+Set measurable performance goals:
+
+- Lighthouse Performance: aim for 90+ on representative production pages.
+- Accessibility: aim for 95+.
+- Best Practices: aim for 95+.
+- SEO: aim for 95+.
+
+Treat these as testing targets, not guaranteed scores.
+
+Follow Core Web Vitals and avoid excessive third-party scripts.
+
+---
+
+# PHASE 14 — DATABASE DESIGN
+
+Create a properly normalized relational schema.
+
+At minimum, evaluate the following entities:
+
+- User.
+- Role.
+- Permission.
+- UserRole.
+- RolePermission.
+- Hotel.
+- HotelSetting.
+- RoomType.
+- Room.
+- RoomAmenity.
+- Amenity.
+- Facility.
+- RoomImage.
+- Gallery.
+- MediaAsset.
+- Guest.
+- Booking.
+- BookingRoom.
+- BookingGuest.
+- BookingStatusHistory.
+- RatePlan.
+- RoomRate.
+- RoomInventory.
+- PricingRule.
+- Promotion.
+- Payment.
+- Refund.
+- Review.
+- ContentPage.
+- ContentTranslation.
+- FAQ.
+- Notification.
+- ContactMessage.
+- AuditLog.
+- SystemSetting.
+
+Use appropriate:
+
+- Primary keys.
+- Foreign keys.
+- Unique constraints.
+- Indexes.
+- Composite indexes.
+- Decimal money fields.
+- Timestamps.
+- Soft deletion where justified.
+- Database transactions.
+
+Use explicit booking and payment state transitions.
+
+Do not store calculated inventory or booking totals as unreliable duplicated data.
+
+Document all important relationships and business constraints.
+
+---
+
+# PHASE 15 — TESTING & QUALITY ASSURANCE
+
+Do not consider the project complete because the homepage renders.
+
+Create a comprehensive QA process.
+
+## Frontend tests
+
+- Component tests.
+- Form validation.
+- Navigation.
+- RTL/LTR.
+- Language switching.
+- Theme switching.
+- Responsive layouts.
+- Accessibility.
+
+## Backend tests
+
+- Authentication.
+- Authorization.
+- Room management.
+- Availability.
+- Pricing.
+- Booking creation.
+- Booking cancellation.
+- Duplicate requests.
+- Payment webhooks.
+- Data validation.
+- Error handling.
+
+## End-to-end tests
+
+Simulate real guest workflows:
+
+1. Open website.
+2. Switch language.
+3. Search for rooms.
+4. Select dates.
+5. Check availability.
+6. Choose a room.
+7. Complete guest information.
+8. Submit a reservation.
+9. Verify reservation in the dashboard.
+10. Update reservation status.
+11. Verify the updated data.
+
+Also test admin workflows:
+
+- Login.
+- Create a room.
+- Upload an image.
+- Change a room rate.
+- Update website content.
+- Create a staff user.
+- Change permissions.
+- Generate a report.
+
+Test race conditions and concurrent booking attempts.
+
+Fix all critical and high-priority bugs.
+
+Do not hide failing tests or weaken validation simply to achieve a green CI pipeline.
+
+---
+
+# PHASE 16 — DEVOPS & DEPLOYMENT
+
+Prepare each application for independent deployment.
+
+Recommended deployment targets:
+
+- Website: Vercel or an appropriate Next.js hosting platform.
+- Admin: Vercel or equivalent.
+- API: Google Cloud Run, Railway, or another suitable Node.js hosting platform.
+- Database: Managed PostgreSQL.
+- Redis: Managed Redis.
+- Media: S3-compatible object storage.
+
+Use Docker where appropriate.
+
+Create:
+
+- Dockerfiles.
+- docker-compose.yml.
+- Production environment configuration.
+- Health checks.
+- Database migration scripts.
+- Database seed scripts.
+- CI/CD workflows.
+- Deployment documentation.
+- Backup and restore documentation.
+- Logging and monitoring configuration.
+
+Support separate environments:
+
+- Development.
+- Staging.
+- Production.
+
+Do not run database migrations automatically in uncontrolled ways during application startup.
+
+Document a safe deployment and rollback procedure.
+
+---
+
+# PHASE 17 — DOCUMENTATION
+
+Create complete, useful documentation.
+
+Root files:
+
+- README.md.
+- CONTRIBUTING.md.
+- SECURITY.md.
+- CHANGELOG.md.
+- LICENSE, only when the licensing choice is confirmed.
+- .env.example.
+- .gitignore.
+
+Documentation folders:
+
+docs/architecture/
+- system-overview.md
+- application-boundaries.md
+- architectural-decisions.md
+- folder-structure.md
+
+docs/database/
+- database-schema.md
+- relationships.md
+- migrations.md
+- seeding.md
+
+docs/api/
+- api-overview.md
+- authentication.md
+- endpoints.md
+- error-handling.md
+
+docs/business/
+- hotel-information.md
+- room-catalog.md
+- booking-workflow.md
+- pricing-rules.md
+- content-management.md
+
+docs/security/
+- security-model.md
+- permissions.md
+- data-protection.md
+
+docs/deployment/
+- local-development.md
+- staging.md
+- production.md
+- backup-restore.md
+
+Every document must contain useful, accurate information.
+
+Do not create duplicate or empty Markdown files.
+
+Keep documentation synchronized with the actual implementation.
+
+---
+
+# PHASE 18 — DEVELOPMENT EXECUTION RULES
+
+Follow these rules throughout the entire project.
+
+1. Inspect the existing workspace before modifying it.
+2. Create an implementation plan.
+3. Establish the architecture before building individual features.
+4. Implement the system in logical phases.
+5. Maintain consistent TypeScript types.
+6. Follow SOLID principles where they genuinely improve maintainability.
+7. Follow separation of concerns.
+8. Prefer composition over unnecessary inheritance.
+9. Use dependency inversion for important external integrations.
+10. Avoid circular dependencies.
+11. Avoid giant components and giant backend services.
+12. Avoid duplicate logic.
+13. Avoid `any` unless explicitly justified.
+14. Avoid hardcoded business data.
+15. Avoid mock data in production flows.
+16. Avoid unnecessary dependencies.
+17. Use reusable components and feature-based organization.
+18. Keep server and client responsibilities clear.
+19. Validate all external inputs.
+20. Keep business rules inside the backend.
+21. Maintain database integrity.
+22. Document important architectural decisions.
+23. Test each feature before moving to the next phase.
+24. Run lint, typecheck, tests, and production builds regularly.
+25. Never claim a feature is complete without verifying it.
+
+Do not stop after generating a plan or scaffolding.
+
+Implement the actual working applications.
+
+If a required external integration cannot be completed because credentials or owner authorization are missing, implement its adapter, configuration interface, documentation, and safe unavailable state. Clearly identify what requires human configuration.
+
+Do not invent successful integrations.
+
+---
+
+# PHASE 19 — FINAL ACCEPTANCE CRITERIA
+
+The project is only ready when:
+
+- [ ] Three independently deployable applications exist.
+- [ ] The monorepo is properly configured.
+- [ ] The public website works.
+- [ ] The admin dashboard works.
+- [ ] The Express API works.
+- [ ] PostgreSQL migrations work.
+- [ ] Database seeding is repeatable.
+- [ ] Room data is database-driven.
+- [ ] Room management works.
+- [ ] Content management works.
+- [ ] Booking workflows work.
+- [ ] Inventory cannot be double-booked.
+- [ ] Pricing is calculated securely.
+- [ ] Authentication works.
+- [ ] Permissions work on the backend.
+- [ ] Arabic RTL works.
+- [ ] English LTR works.
+- [ ] Dark and light modes work.
+- [ ] Mobile and tablet layouts work.
+- [ ] Image upload works.
+- [ ] SEO metadata is implemented.
+- [ ] Accessibility has been tested.
+- [ ] Security controls are implemented.
+- [ ] Automated tests pass.
+- [ ] All production builds succeed.
+- [ ] Documentation is complete.
+- [ ] Deployment instructions are verified.
+- [ ] No critical console errors remain.
+- [ ] No exposed secrets remain.
+- [ ] No fabricated hotel information is published.
+
+---
+
+# FINAL INSTRUCTION
+
+Think and work like an experienced engineering agency delivering a real hotel technology platform to a paying client.
+
+Prioritize correctness, architecture, visual quality, maintainability, scalability, and operational reliability.
+
+Do not sacrifice engineering quality for speed.
+
+Do not sacrifice design quality for functionality.
+
+Do not sacrifice functionality for visual effects.
+
+Do not use generic template sections or placeholder content as the final product.
+
+Build the complete system with a consistent and recognizable New Midtown Cairo identity.
+
+Start by researching the reference, inspecting the available environment, producing the source-of-truth document, and defining the architecture.
+
+Then execute the implementation phase by phase, continuously testing and verifying the actual results.
+
+At the end, provide a detailed delivery report containing:
+
+1. What was implemented.
+2. Final repository structure.
+3. Technologies and packages used.
+4. Database schema overview.
+5. Implemented API endpoints.
+6. Website pages.
+7. Dashboard modules.
+8. Booking and pricing capabilities.
+9. Security measures.
+10. Testing results.
+11. Deployment instructions.
+12. Missing credentials or owner decisions.
+13. Remaining issues and limitations.
+
+The final result must be a real, maintainable, production-oriented hotel platform — not just a beautiful homepage.
+:::3. قرارات تقنية إضافية أنصحك تعتمدها
+فيه شوية قرارات مهمة جدًا عشان المشروع ما يتحولش بعد فترة إلى كود صعب الصيانة.
+
+Database & ORM
+
+PostgreSQL + Prisma
+
+Relational booking data, migrations, transactions.
+Frontend architecture
+
+Next.js + TypeScript
+
+Website and independent admin application.
+Backend architecture
+
+Express + Modular Monolith
+
+One API, clearly separated business modules.
+UI System
+
+shadcn/ui + Tailwind
+
+Reusable components and consistent design tokens.
+Caching and background jobs
+
+Redis + BullMQ
+
+Notifications, background jobs, caching.
+4. أهم نقطة: إدارة الفندق الحقيقية
+أنصحك ما تخليش الداشبورد مجرد CMS لتغيير النصوص والصور. لازم يكون نظام تشغيل الفندق نفسه.
+
+من البداية خلّي قاعدة البيانات والـ Architecture مستعدين لإضافة:
+- Front Desk & Check-in / Check-out.
+- Housekeeping.
+- Room Maintenance.
+- Reservation Calendar.
+- Rate Management.
+- Guest History.
+- Financial Reports.
+- Channel Manager Integration.
+- Multiple Properties مستقبلًا.
