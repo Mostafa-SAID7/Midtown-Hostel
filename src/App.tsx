@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { MotionConfig } from 'motion/react';
+import { AppErrorBoundary } from './components/AppErrorBoundary';
 import type { Locale, ThemeMode } from './shared/types';
 import { ToastProvider } from './components/ui';
 import { CookieConsentProvider } from './components/CookieConsent';
@@ -7,16 +8,31 @@ import { OfflineIndicator } from './pwa/PWAControls';
 import { PublicWebsite } from './apps/website/PublicWebsite';
 import { AdminDashboard } from './apps/admin/AdminDashboard';
 
+function readPreference(key: string): string | null {
+  try {
+    return window.localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function writePreference(key: string, value: string) {
+  try {
+    window.localStorage.setItem(key, value);
+  } catch {
+    // Preferences remain usable for this session when browser storage is unavailable.
+  }
+}
+
 function detectInitialLocale(): Locale {
   const path = window.location.pathname;
   if (path.startsWith('/ar')) return 'ar';
   if (path.startsWith('/en')) return 'en';
-  const stored = localStorage.getItem('nm_locale');
-  return stored === 'ar' ? 'ar' : 'en';
+  return readPreference('nm_locale') === 'ar' ? 'ar' : 'en';
 }
 
 function detectInitialTheme(): ThemeMode {
-  const stored = localStorage.getItem('nm_theme');
+  const stored = readPreference('nm_theme');
   if (stored === 'dark' || stored === 'light') return stored;
   return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
 }
@@ -39,12 +55,12 @@ export default function App() {
   useEffect(() => {
     document.documentElement.lang = locale;
     document.documentElement.dir = locale === 'ar' ? 'rtl' : 'ltr';
-    localStorage.setItem('nm_locale', locale);
+    writePreference('nm_locale', locale);
   }, [locale]);
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', theme === 'dark');
-    localStorage.setItem('nm_theme', theme);
+    writePreference('nm_theme', theme);
   }, [theme]);
 
   const navigate = (nextPath: string) => {
