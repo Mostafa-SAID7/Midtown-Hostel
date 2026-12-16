@@ -1327,7 +1327,6 @@ export function AdminRatesPanel({ locale }: AdminPanelsProps) {
                 options={[
                   { value: 'seasonal', label: 'Seasonal' },
                   { value: 'weekend', label: 'Weekend' },
-                  { value: 'occupancy', label: 'Occupancy' },
                   { value: 'length_of_stay', label: 'Length of Stay' },
                 ]}
               />

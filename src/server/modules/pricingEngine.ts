@@ -1,5 +1,5 @@
-import { addDays, differenceInCalendarDays, format, isAfter, isBefore, parseISO } from 'date-fns';
-import { and, eq, gt, inArray, lt, sql } from 'drizzle-orm';
+import { addDays, differenceInCalendarDays, format, parseISO } from 'date-fns';
+import { and, asc, eq, gt, inArray, lt, sql } from 'drizzle-orm';
 import { db } from '../../db/index.ts';
 import {
   bookingRooms,
@@ -84,10 +84,19 @@ export async function calculateAvailabilityAndPricing(
   };
   options: RoomAvailabilityOption[];
 }> {
+  const datePattern = /^\d{4}-\d{2}-\d{2}$/;
+  if (!datePattern.test(input.checkInDate) || !datePattern.test(input.checkOutDate)) {
+    throw new Error('INVALID_DATES');
+  }
   const start = parseISO(input.checkInDate);
   const end = parseISO(input.checkOutDate);
-  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) ||
+      format(start, 'yyyy-MM-dd') !== input.checkInDate || format(end, 'yyyy-MM-dd') !== input.checkOutDate) {
     throw new Error('INVALID_DATES');
+  }
+  if (!Number.isInteger(input.adults) || input.adults < 1 || !Number.isInteger(input.children) || input.children < 0 ||
+      !Number.isInteger(input.roomsCount) || input.roomsCount < 1) {
+    throw new Error('INVALID_GUEST_COUNTS');
   }
   const nights = differenceInCalendarDays(end, start);
   if (nights <= 0) {
@@ -119,7 +128,7 @@ export async function calculateAvailabilityAndPricing(
   const overlappingRows = await db
     .select({
       roomTypeId: bookingRooms.roomTypeId,
-      bookedCount: sql<number>`count(*)::int`,
+      assignedRoomId: bookingRooms.assignedRoomId,
     })
     .from(bookingRooms)
     .innerJoin(bookings, eq(bookingRooms.bookingId, bookings.id))
@@ -130,10 +139,7 @@ export async function calculateAvailabilityAndPricing(
         lt(bookings.checkInDate, input.checkOutDate),
         gt(bookings.checkOutDate, input.checkInDate),
       ),
-    )
-    .groupBy(bookingRooms.roomTypeId);
-
-  const occupiedMap = new Map(overlappingRows.map((r) => [r.roomTypeId, r.bookedCount]));
+    );
 
   const rateRows = await db
     .select()
@@ -147,7 +153,13 @@ export async function calculateAvailabilityAndPricing(
   const activeRules = await db
     .select()
     .from(pricingRules)
-    .where(and(eq(pricingRules.hotelId, hotel.id), eq(pricingRules.isActive, true)));
+    .where(and(eq(pricingRules.hotelId, hotel.id), eq(pricingRules.isActive, true)))
+    .orderBy(asc(pricingRules.id));
+
+  // Never silently quote a rate when an active legacy rule has no defined semantics.
+  if (activeRules.some((rule) => !['seasonal', 'weekend', 'length_of_stay'].includes(rule.ruleType))) {
+    throw new Error('UNSUPPORTED_PRICING_RULE');
+  }
 
   let activePromo: typeof promotions.$inferSelect | null = null;
   if (input.promotionCode && input.promotionCode.trim()) {
@@ -158,13 +170,21 @@ export async function calculateAvailabilityAndPricing(
       .where(and(eq(promotions.code, code), eq(promotions.isActive, true)))
       .limit(1);
     if (promo) {
-      const today = new Date();
-      const validFromOk = !promo.validFrom || !isBefore(today, parseISO(promo.validFrom));
-      const validToOk = !promo.validTo || !isAfter(today, parseISO(promo.validTo));
+      const lastStayNight = stayDates[stayDates.length - 1];
+      // Promotion dates describe eligible stay nights; checkout is exclusive.
+      const validFromOk = !promo.validFrom || input.checkInDate >= promo.validFrom;
+      const validToOk = !promo.validTo || lastStayNight <= promo.validTo;
       const usesOk = promo.maxUses === null || promo.currentUses < promo.maxUses;
-      if (validFromOk && validToOk && usesOk) {
+      const discountValue = Number(promo.discountValue);
+      const discountValid = Number.isFinite(discountValue) && discountValue >= 0 &&
+        (promo.discountType === 'fixed' || (promo.discountType === 'percent' && discountValue <= 100));
+      if (validFromOk && validToOk && usesOk && discountValid) {
         activePromo = promo;
+      } else {
+        throw new Error('PROMOTION_INVALID');
       }
+    } else {
+      throw new Error('PROMOTION_INVALID');
     }
   }
 
@@ -178,16 +198,32 @@ export async function calculateAvailabilityAndPricing(
   const options: RoomAvailabilityOption[] = activeRoomTypes
     .sort((a, b) => a.displayOrder - b.displayOrder)
     .map((rt) => {
-      const usableRooms = allPhysicalRooms.filter(
-        (rm) => rm.roomTypeId === rt.id && rm.status !== 'archived' && rm.status !== 'out_of_service',
+      const activeRoomBookings = overlappingRows.filter((row) => row.roomTypeId === rt.id);
+      const assignedRoomIds = new Set(
+        activeRoomBookings
+          .map((row) => row.assignedRoomId)
+          .filter((id): id is number => id !== null),
       );
-      const totalPhysicalRooms = usableRooms.length;
-      const occupiedRooms = occupiedMap.get(rt.id) ?? 0;
+      const unassignedBookingCount = activeRoomBookings.filter((row) => row.assignedRoomId === null).length;
+      const serviceableRooms = allPhysicalRooms.filter((rm) =>
+        rm.roomTypeId === rt.id &&
+        rm.status !== 'archived' &&
+        rm.status !== 'out_of_service' &&
+        rm.housekeepingStatus !== 'maintenance' &&
+        rm.housekeepingStatus !== 'inspecting',
+      );
+      const sellableRooms = serviceableRooms.filter((rm) =>
+        rm.status === 'available' &&
+        rm.housekeepingStatus === 'clean' &&
+        !assignedRoomIds.has(rm.id),
+      );
+      const totalPhysicalRooms = serviceableRooms.length;
+      const occupiedRooms = Math.max(0, totalPhysicalRooms - sellableRooms.length + unassignedBookingCount);
 
       const rtRates = rateRows.filter((r) => r.roomTypeId === rt.id);
       const rateByDate = new Map(rtRates.map((r) => [r.rateDate, r]));
 
-      let minCapableInventory = Math.max(0, totalPhysicalRooms - occupiedRooms);
+      let minCapableInventory = Math.max(0, sellableRooms.length - unassignedBookingCount);
       let restrictionReason: string | null = null;
 
       // Check date-level restrictions & overrides
@@ -210,8 +246,9 @@ export async function calculateAvailabilityAndPricing(
         }
       }
 
-      const capacityOk =
-        rt.maxGuests >= requiredCapacityPerRoom && rt.maxAdults >= requiredAdultsPerRoom;
+      const requiredChildrenPerRoom = Math.ceil(input.children / input.roomsCount);
+      const capacityOk = rt.maxGuests >= requiredCapacityPerRoom &&
+        rt.maxAdults >= requiredAdultsPerRoom && rt.maxChildren >= requiredChildrenPerRoom;
       if (!capacityOk && !restrictionReason) {
         restrictionReason = `Max ${rt.maxGuests} guest(s) per room`;
       }

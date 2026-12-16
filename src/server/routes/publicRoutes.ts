@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { and, asc, desc, eq } from 'drizzle-orm';
 import { z } from 'zod';
-import { db } from '../../db/index.ts';
+import { db, pool } from '../../db/index.ts';
 import {
   amenities,
   bookingRooms,
@@ -27,8 +27,25 @@ import { channelManagerAdapter, getPaymentProvider } from '../modules/paymentAnd
 
 export const publicRouter = Router();
 
-publicRouter.get('/health', (_req, res) => {
-  res.json({ ok: true, service: 'new-midtown-api', version: 'v1' });
+// Readiness endpoint retained for existing monitors; /livez is process-only liveness.
+publicRouter.get('/health', async (_req, res) => {
+  try {
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query('SET LOCAL statement_timeout = 2000');
+      await client.query('SELECT 1');
+      await client.query('COMMIT');
+    } catch (error) {
+      await client.query('ROLLBACK').catch(() => undefined);
+      throw error;
+    } finally {
+      client.release();
+    }
+    res.status(200).json({ ok: true, service: 'new-midtown-api', version: 'v1', dependencies: { postgres: 'ready' } });
+  } catch {
+    res.status(503).json({ ok: false, service: 'new-midtown-api', dependencies: { postgres: 'unavailable' } });
+  }
 });
 
 publicRouter.get('/hotel', async (_req, res) => {
@@ -198,7 +215,15 @@ publicRouter.get('/availability', async (req, res) => {
   } catch (err: unknown) {
     const code = err instanceof Error ? err.message : '';
     if (code === 'CHECKOUT_BEFORE_CHECKIN' || code === 'INVALID_DATES') {
-      res.status(400).json({ error: 'Check-out date must be after check-in date.' });
+      res.status(400).json({ error: 'Check-out date must be a valid date after check-in date.' });
+      return;
+    }
+    if (code === 'INVALID_GUEST_COUNTS') {
+      res.status(400).json({ error: 'Guest counts and room count must be valid positive integers.' });
+      return;
+    }
+    if (code === 'PROMOTION_INVALID') {
+      res.status(400).json({ error: 'Promotion code is not valid for the selected stay.' });
       return;
     }
     if (code.startsWith('STAY_LENGTH_OUT_OF_BOUNDS:')) {
@@ -247,6 +272,9 @@ publicRouter.post('/bookings', async (req, res) => {
     if (
       code === 'CONCURRENT_AVAILABILITY_EXHAUSTED' ||
       code === 'INSUFFICIENT_AVAILABILITY' ||
+      code === 'IDEMPOTENCY_KEY_REUSED' ||
+      code === 'PROMOTION_INVALID' ||
+      code === 'ROOM_CAPACITY_EXCEEDED' ||
       code.startsWith('Closed') ||
       code.startsWith('Minimum') ||
       code.startsWith('Max')
@@ -254,7 +282,7 @@ publicRouter.post('/bookings', async (req, res) => {
       res.status(409).json({ error: code });
       return;
     }
-    if (code === 'CHECKOUT_BEFORE_CHECKIN' || code === 'INVALID_DATES' || code === 'ROOM_TYPE_NOT_FOUND') {
+    if (code === 'CHECKOUT_BEFORE_CHECKIN' || code === 'INVALID_DATES' || code === 'INVALID_GUEST_COUNTS' || code === 'ROOM_TYPE_NOT_FOUND') {
       res.status(400).json({ error: code });
       return;
     }
@@ -301,8 +329,24 @@ publicRouter.get('/bookings/lookup', async (req, res) => {
       .innerJoin(roomTypes, eq(bookingRooms.roomTypeId, roomTypes.id))
       .where(eq(bookingRooms.bookingId, rows[0].booking.id));
 
+    // Return only the fields needed by the guest-facing reservation screen.
+    // Never expose internal IDs, guest email/phone, payment metadata, or staff notes.
+    const booking = rows[0].booking;
     res.json({
-      booking: rows[0].booking,
+      booking: {
+        bookingReference: booking.bookingReference,
+        checkInDate: booking.checkInDate,
+        checkOutDate: booking.checkOutDate,
+        nights: booking.nights,
+        adults: booking.adults,
+        children: booking.children,
+        roomsCount: booking.roomsCount,
+        status: booking.status,
+        currency: booking.currency,
+        totalAmount: booking.totalAmount,
+        locale: booking.locale,
+        createdAt: booking.createdAt,
+      },
       guestName: rows[0].guestName,
       rooms: allocated,
     });
@@ -341,24 +385,34 @@ publicRouter.post('/bookings/cancel', async (req, res) => {
       res.status(404).json({ error: 'Reservation not found.' });
       return;
     }
-    if (b.status === 'cancelled' || b.status === 'checked_out') {
-      res.status(400).json({ error: `Cannot cancel booking with status '${b.status}'.` });
+    if (!['pending_confirmation', 'confirmed'].includes(b.status)) {
+      res.status(409).json({ error: 'This reservation is not eligible for online cancellation.' });
+      return;
+    }
+    if (b.paymentStatus === 'paid' || b.paymentStatus === 'partially_paid') {
+      res.status(409).json({ error: 'A refund workflow is required before this paid reservation can be cancelled.' });
       return;
     }
 
-    const [updated] = await db
-      .update(bookings)
-      .set({ status: 'cancelled', updatedAt: new Date() })
-      .where(eq(bookings.id, b.id))
-      .returning();
-
-    await db.insert(bookingStatusHistory).values({
-      bookingId: b.id,
-      fromStatus: b.status,
-      toStatus: 'cancelled',
-      reason: parsed.data.reason || 'Cancelled by guest online',
+    const updated = await db.transaction(async (tx) => {
+      const [changed] = await tx.update(bookings)
+        .set({ status: 'cancelled', updatedAt: new Date() })
+        .where(and(eq(bookings.id, b.id), eq(bookings.status, b.status)))
+        .returning();
+      if (!changed) return null;
+      await tx.insert(bookingStatusHistory).values({
+        bookingId: b.id,
+        fromStatus: b.status,
+        toStatus: 'cancelled',
+        reason: parsed.data.reason || 'Cancelled by guest online',
+      });
+      return changed;
     });
 
+    if (!updated) {
+      res.status(409).json({ error: 'Reservation status changed; refresh and try again.' });
+      return;
+    }
     res.json({ booking: updated });
   } catch (err) {
     console.error('Booking cancel error:', err);

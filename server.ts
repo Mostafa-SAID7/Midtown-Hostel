@@ -2,8 +2,14 @@ import 'dotenv/config';
 import http from 'http';
 import path from 'path';
 import express from 'express';
+import { pool } from './src/db/index.ts';
 import { createApp } from './src/server/app.ts';
 
+/**
+ * Local and self-hosted entry point. Vercel serves the same app from api/[...path].ts as a
+ * serverless function, so nothing in this file may be required for the Vercel deployment
+ * to work: it only adds a listener, the Vite dev middleware, and graceful shutdown.
+ */
 const PORT = Number(process.env['PORT'] || 3000);
 const isProduction = process.env['NODE_ENV'] === 'production';
 
@@ -32,9 +38,42 @@ async function startServer() {
     });
   }
 
-  httpServer.listen(PORT, '0.0.0.0', () => {
-    console.log(`New Midtown Cairo platform listening on http://0.0.0.0:${PORT}`);
+  await new Promise<void>((resolve, reject) => {
+    httpServer.once('error', reject);
+    httpServer.listen(PORT, '0.0.0.0', () => {
+      httpServer.removeListener('error', reject);
+      console.info(
+        JSON.stringify({ level: 'info', event: 'server_started', port: PORT, production: isProduction }),
+      );
+      resolve();
+    });
   });
+
+  // Graceful shutdown, ported from the production-readiness branch: stop accepting
+  // connections, then close the pool so Postgres never sees half-open clients on deploy.
+  let shuttingDown = false;
+  const shutdown = (signal: string) => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    console.info(JSON.stringify({ level: 'info', event: 'shutdown_started', signal }));
+    httpServer.close(async (error) => {
+      try {
+        await pool.end();
+        if (error) {
+          console.error(JSON.stringify({ level: 'error', event: 'shutdown_failed', message: error.message }));
+          process.exitCode = 1;
+        } else {
+          console.info(JSON.stringify({ level: 'info', event: 'shutdown_completed' }));
+        }
+      } catch (closeError) {
+        console.error('Failed to close PostgreSQL pool:', closeError);
+        process.exitCode = 1;
+      }
+    });
+    httpServer.closeIdleConnections?.();
+  };
+  process.once('SIGTERM', () => shutdown('SIGTERM'));
+  process.once('SIGINT', () => shutdown('SIGINT'));
 }
 
 startServer().catch((error) => {

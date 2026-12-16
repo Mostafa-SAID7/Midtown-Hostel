@@ -5,6 +5,7 @@ import cors from 'cors';
 import express from 'express';
 import rateLimit from 'express-rate-limit';
 import helmet from 'helmet';
+import { pool } from '../db/index.ts';
 import { getStoredObject } from './modules/mediaStorage.ts';
 import { handleXPayWebhook, startXPayCheckout } from './modules/xpayWebhook.ts';
 import { publicRouter } from './routes/publicRoutes.ts';
@@ -59,10 +60,37 @@ export function createApp() {
     }),
   );
 
-  // Correlation ID per request
+  // Correlation ID and per-route request metrics, ported from the production-readiness
+  // branch. The metrics are exposed behind METRICS_TOKEN at /internal/metrics.
+  const requestMetrics = new Map<
+    string,
+    { count: number; clientErrors: number; serverErrors: number; totalDurationMs: number }
+  >();
+  const safeCorrelationId = (value: string | undefined) =>
+    value && /^[A-Za-z0-9._-]{1,64}$/.test(value) ? value : crypto.randomUUID();
+
   app.use((req, res, next) => {
-    const correlationId = (req.headers['x-correlation-id'] as string) || crypto.randomUUID();
+    const startedAt = process.hrtime.bigint();
+    const correlationId = safeCorrelationId(
+      typeof req.headers['x-correlation-id'] === 'string' ? req.headers['x-correlation-id'] : undefined,
+    );
+    res.locals['correlationId'] = correlationId;
     res.setHeader('X-Correlation-ID', correlationId);
+    res.on('finish', () => {
+      const durationMs = Number(process.hrtime.bigint() - startedAt) / 1_000_000;
+      const routeLabel = req.route?.path ? `${req.baseUrl}${req.route.path}` : req.baseUrl || 'unmatched';
+      const metric = requestMetrics.get(routeLabel) ?? {
+        count: 0,
+        clientErrors: 0,
+        serverErrors: 0,
+        totalDurationMs: 0,
+      };
+      metric.count += 1;
+      metric.totalDurationMs += durationMs;
+      if (res.statusCode >= 500) metric.serverErrors += 1;
+      else if (res.statusCode >= 400) metric.clientErrors += 1;
+      requestMetrics.set(routeLabel, metric);
+    });
     next();
   });
 
@@ -82,6 +110,74 @@ export function createApp() {
     legacyHeaders: false,
   });
   app.use('/api', apiLimiter);
+
+  // Tighter limits on the endpoints that can be used to fish for a reservation: the public
+  // lookup and the cancellation flow, ported from the production-readiness branch.
+  app.use(
+    '/api/v1/bookings/lookup',
+    rateLimit({
+      windowMs: 15 * 60 * 1000,
+      max: 8,
+      standardHeaders: true,
+      legacyHeaders: false,
+      message: { error: 'Too many reservation verification attempts. Try again later.' },
+    }),
+  );
+  app.use(
+    '/api/v1/bookings/cancel',
+    rateLimit({
+      windowMs: 15 * 60 * 1000,
+      max: 5,
+      standardHeaders: true,
+      legacyHeaders: false,
+      message: { error: 'Too many cancellation attempts. Try again later.' },
+    }),
+  );
+
+  // Liveness is process-only; readiness actually asks Postgres, so a broken database is
+  // reported as such instead of a cheerful static ok.
+  app.get('/livez', (_req, res) => {
+    res.status(200).json({ ok: true });
+  });
+  app.get('/readyz', async (_req, res) => {
+    try {
+      const client = await pool.connect();
+      try {
+        await client.query('SELECT 1');
+      } finally {
+        client.release();
+      }
+      res.status(200).json({ ok: true, dependencies: { postgres: 'ready' } });
+    } catch {
+      res.status(503).json({ ok: false, dependencies: { postgres: 'unavailable' } });
+    }
+  });
+
+  app.get('/internal/metrics', (req, res) => {
+    const expected = process.env['METRICS_TOKEN'];
+    const provided = req.headers.authorization;
+    if (!expected || !provided?.startsWith('Bearer ')) {
+      res.status(404).end();
+      return;
+    }
+    const expectedBuffer = Buffer.from(expected);
+    const providedBuffer = Buffer.from(provided.slice('Bearer '.length));
+    if (
+      expectedBuffer.length !== providedBuffer.length ||
+      !crypto.timingSafeEqual(expectedBuffer, providedBuffer)
+    ) {
+      res.status(404).end();
+      return;
+    }
+    res.json({
+      requests: [...requestMetrics.entries()].map(([route, metric]) => ({
+        route,
+        ...metric,
+        averageDurationMs: metric.count ? Number((metric.totalDurationMs / metric.count).toFixed(2)) : 0,
+      })),
+      postgresPool: { total: pool.totalCount, idle: pool.idleCount, waiting: pool.waitingCount },
+    });
+  });
 
   // Site images are served from object storage when it is configured, with a year-long
   // cache header, because the bucket is private and cannot be made public. This runs

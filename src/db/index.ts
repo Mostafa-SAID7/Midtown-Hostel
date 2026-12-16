@@ -23,7 +23,8 @@ export const createPool = () => {
             connectionString,
             ssl: sslConfig,
             max: 10,
-            connectionTimeoutMillis: 15000,
+            idleTimeoutMillis: 30000,
+            connectionTimeoutMillis: 5000,
           }
         : {
             host: process.env['SQL_HOST'],
@@ -33,7 +34,8 @@ export const createPool = () => {
             database: process.env['SQL_DB_NAME'],
             ssl: sslConfig,
             max: 10,
-            connectionTimeoutMillis: 15000,
+            idleTimeoutMillis: 30000,
+            connectionTimeoutMillis: 5000,
           },
     );
 

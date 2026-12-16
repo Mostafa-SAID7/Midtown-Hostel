@@ -128,8 +128,8 @@ export function OfflineIndicator({ locale }: { locale: Locale }) {
           <WifiOff className="h-3.5 w-3.5 shrink-0" />
           <span className="whitespace-nowrap">
             {locale === 'ar'
-              ? 'وضع عدم الاتصال — يتم عرض البيانات المحفوظة'
-              : 'Offline Mode — Showing cached hotel information'}
+              ? 'أنت غير متصل — التوافر والحجز المباشر يحتاجان إلى اتصال بالإنترنت'
+              : 'You are offline — live availability and reservations require an internet connection'}
           </span>
         </motion.div>
       )}
