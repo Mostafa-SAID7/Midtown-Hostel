@@ -37,17 +37,44 @@ async function syncAndLoadStaffUser(decoded: DecodedIdToken): Promise<AuthUserCo
     await tx.execute(sql`SELECT pg_advisory_xact_lock(74190231)`);
 
     const [existing] = await tx.select().from(users).where(eq(users.uid, uid)).limit(1);
+    const ownerEmail = (process.env['ADMIN_OWNER_EMAIL'] ?? '').trim().toLowerCase();
     if (existing) {
+      const isConfiguredOwner = Boolean(ownerEmail) && email === ownerEmail;
+      const [superAdminRole] = await tx.select().from(roles).where(eq(roles.slug, 'super_admin')).limit(1);
+      const [receptionistRole] = await tx.select().from(roles).where(eq(roles.slug, 'receptionist')).limit(1);
+      let roleId = existing.roleId;
+      let shouldAuditBootstrap = false;
+
+      // An already-provisioned account may claim the one-time owner role only through
+      // the exact configured, Firebase-verified owner email and while no owner exists.
+      if (isConfiguredOwner && superAdminRole && existing.roleId !== superAdminRole.id) {
+        const [ownerCount] = await tx.select({ count: sql<number>`count(*)::int` })
+          .from(users).where(eq(users.roleId, superAdminRole.id));
+        if ((ownerCount?.count ?? 0) === 0) {
+          roleId = superAdminRole.id;
+          shouldAuditBootstrap = true;
+        }
+      }
       await tx.update(users).set({
         email,
         fullName: fullName || existing.fullName,
+        roleId,
         lastLoginAt: new Date(),
         updatedAt: new Date(),
       }).where(eq(users.uid, uid));
+      if (shouldAuditBootstrap && superAdminRole) {
+        await tx.insert(auditLogs).values({
+          actorUserId: existing.id,
+          actorEmail: email,
+          action: 'super_admin_bootstrapped',
+          entityType: 'user',
+          entityId: String(existing.id),
+          metadata: { uid, bootstrap: 'ADMIN_OWNER_EMAIL', emailVerified: true, existingAccount: true },
+        });
+      }
       return;
     }
 
-    const ownerEmail = (process.env['ADMIN_OWNER_EMAIL'] ?? '').trim().toLowerCase();
     const [superAdminRole] = await tx.select().from(roles).where(eq(roles.slug, 'super_admin')).limit(1);
     const [receptionistRole] = await tx.select().from(roles).where(eq(roles.slug, 'receptionist')).limit(1);
 
