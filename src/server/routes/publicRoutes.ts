@@ -23,6 +23,7 @@ import {
 import { ensureDatabaseSeeded } from '../seed/seedData.ts';
 import { calculateAvailabilityAndPricing } from '../modules/pricingEngine.ts';
 import { createReservation } from '../modules/bookingService.ts';
+import { issueCancellationToken, verifyCancellationToken } from '../modules/cancellationToken.ts';
 import { channelManagerAdapter, getPaymentProvider } from '../modules/paymentAndChannelAdapters.ts';
 
 export const publicRouter = Router();
@@ -266,7 +267,14 @@ publicRouter.post('/bookings', async (req, res) => {
     }
 
     const result = await createReservation(parsed.data);
-    res.status(result.deduplicated ? 200 : 201).json(result);
+    // The token is the guest's proof for cancelling later. It is returned once, here, and
+    // is never exposed by the lookup endpoint.
+    const cancellation = issueCancellationToken(result.booking.bookingReference);
+    res.status(result.deduplicated ? 200 : 201).json({
+      ...result,
+      cancellationToken: cancellation?.token ?? null,
+      cancellationTokenExpiresAt: cancellation?.expiresAt ?? null,
+    });
   } catch (err: unknown) {
     const code = err instanceof Error ? err.message : '';
     if (
@@ -301,12 +309,10 @@ publicRouter.get('/bookings/lookup', async (req, res) => {
       return;
     }
 
+    // The email is the guest's proof of ownership for the lookup itself; it is matched
+    // here and never returned, and neither is the guest's name.
     const rows = await db
-      .select({
-        booking: bookings,
-        guestEmail: guests.email,
-        guestName: guests.fullName,
-      })
+      .select({ booking: bookings })
       .from(bookings)
       .innerJoin(guests, eq(bookings.guestId, guests.id))
       .where(and(eq(bookings.bookingReference, ref), eq(guests.email, email)))
@@ -347,7 +353,6 @@ publicRouter.get('/bookings/lookup', async (req, res) => {
         locale: booking.locale,
         createdAt: booking.createdAt,
       },
-      guestName: rows[0].guestName,
       rooms: allocated,
     });
   } catch (err) {
@@ -361,7 +366,7 @@ publicRouter.post('/bookings/cancel', async (req, res) => {
     await ensureDatabaseSeeded();
     const schema = z.object({
       bookingReference: z.string().min(4).max(60),
-      email: z.string().email(),
+      cancellationToken: z.string().min(10).max(200),
       reason: z.string().max(400).optional(),
     });
     const parsed = schema.safeParse(req.body);
@@ -371,13 +376,23 @@ publicRouter.post('/bookings/cancel', async (req, res) => {
     }
 
     const ref = parsed.data.bookingReference.trim().toUpperCase();
-    const email = parsed.data.email.trim().toLowerCase();
+    const tokenCheck = verifyCancellationToken(ref, parsed.data.cancellationToken);
+    if (!tokenCheck.ok) {
+      // Same answer for a wrong token and an unknown booking, so this cannot be used to
+      // probe which references exist.
+      res.status(tokenCheck.reason === 'not_configured' ? 503 : 403).json({
+        error:
+          tokenCheck.reason === 'not_configured'
+            ? 'Online cancellation is not configured.'
+            : 'This reservation cannot be cancelled with the details provided.',
+      });
+      return;
+    }
 
     const rows = await db
       .select({ booking: bookings })
       .from(bookings)
-      .innerJoin(guests, eq(bookings.guestId, guests.id))
-      .where(and(eq(bookings.bookingReference, ref), eq(guests.email, email)))
+      .where(eq(bookings.bookingReference, ref))
       .limit(1);
 
     const b = rows[0]?.booking;

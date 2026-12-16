@@ -79,10 +79,13 @@ export function BookingFlowPage({
     checkInDate: string;
     checkOutDate: string;
     nights: number;
+    cancellationToken?: string | null;
+    cancellationTokenExpiresAt?: string | null;
   } | null>(null);
 
   const [lookupRef, setLookupRef] = useState(initialSearch?.ref || '');
   const [lookupEmail, setLookupEmail] = useState(initialSearch?.email || '');
+  const [lookupToken, setLookupToken] = useState('');
   const [lookupResult, setLookupResult] = useState<{
     booking: {
       bookingReference: string;
@@ -97,7 +100,6 @@ export function BookingFlowPage({
       totalAmount: string | null;
       currency: string;
     };
-    guestName: string;
     rooms: Array<{ id: number; roomTypeNameEn: string; roomTypeNameAr: string }>;
   } | null>(null);
   const [lookupError, setLookupError] = useState<string | null>(null);
@@ -181,7 +183,11 @@ export function BookingFlowPage({
         setSubmitError(data.error || 'Reservation request could not be completed.');
         return;
       }
-      setConfirmation(data.booking);
+      setConfirmation({
+        ...data.booking,
+        cancellationToken: data.cancellationToken ?? null,
+        cancellationTokenExpiresAt: data.cancellationTokenExpiresAt ?? null,
+      });
       notify({
         tone: 'success',
         title: locale === 'ar' ? 'تم استلام طلب الحجز' : 'Reservation Recorded',
@@ -225,7 +231,7 @@ export function BookingFlowPage({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           bookingReference: lookupResult.booking.bookingReference,
-          email: lookupEmail.trim(),
+          cancellationToken: lookupToken.trim(),
         }),
       });
       const data = await res.json();
@@ -256,7 +262,7 @@ export function BookingFlowPage({
 
         <form
           onSubmit={handleLookup}
-          className="mt-8 grid grid-cols-1 gap-4 rounded-xl border border-stone-200 bg-white p-6 dark:border-stone-800 dark:bg-[#1C1917] sm:grid-cols-3 sm:items-end"
+          className="mt-8 grid grid-cols-1 gap-4 rounded-xl border border-stone-200 bg-white p-6 dark:border-stone-800 dark:bg-[#1C1917] sm:grid-cols-4 sm:items-end"
         >
           <Field label={t.bookingReference}>
             <Input
@@ -274,6 +280,15 @@ export function BookingFlowPage({
               required
               value={lookupEmail}
               onChange={(e) => setLookupEmail(e.target.value)}
+            />
+          </Field>
+          <Field label={locale === 'ar' ? 'رمز الإلغاء' : 'Cancellation token'}>
+            <Input
+              type="text"
+              value={lookupToken}
+              onChange={(e) => setLookupToken(e.target.value)}
+              placeholder={locale === 'ar' ? 'من صفحة تأكيد الحجز' : 'From your booking confirmation'}
+              className="font-mono-tabular"
             />
           </Field>
           <Button type="submit" loading={lookupLoading} className="h-11 w-full">
@@ -301,10 +316,6 @@ export function BookingFlowPage({
               </div>
             </div>
             <dl className="mt-4 grid grid-cols-2 gap-4 text-sm sm:grid-cols-4">
-              <div>
-                <dt className="text-xs text-stone-500">{t.fullName}</dt>
-                <dd className="font-medium text-stone-900 dark:text-stone-100">{lookupResult.guestName}</dd>
-              </div>
               <div>
                 <dt className="text-xs text-stone-500">{t.checkIn}</dt>
                 <dd className="font-mono-tabular">{lookupResult.booking.checkInDate}</dd>
@@ -356,6 +367,7 @@ export function BookingFlowPage({
                     variant="danger"
                     size="sm"
                     loading={lookupLoading}
+                    disabled={lookupToken.trim().length < 10}
                     onClick={() => void handleCancelReservation()}
                   >
                     {t.cancelReservation}
@@ -498,6 +510,35 @@ export function BookingFlowPage({
               <span>{locale === 'ar' ? 'نسخ الرقم المرجعي' : 'Copy Reference'}</span>
             </Button>
           </div>
+          {confirmation.cancellationToken && (
+            <div className="mt-3 rounded-lg border border-stone-200 bg-[#FAF8F5] p-3 dark:border-stone-800 dark:bg-[#12100E]">
+              <p className="text-xs font-medium text-stone-600 dark:text-stone-400">
+                {locale === 'ar'
+                  ? 'رمز الإلغاء — احتفظ به لإلغاء الحجز أونلاين. لن يظهر مرة أخرى.'
+                  : 'Cancellation token - keep it to cancel online. It is shown only once.'}
+              </p>
+              <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                <code className="min-w-0 break-all font-mono-tabular text-xs text-stone-900 dark:text-stone-100">
+                  {confirmation.cancellationToken}
+                </code>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    void navigator.clipboard?.writeText(confirmation.cancellationToken as string);
+                    notify({
+                      tone: 'success',
+                      title: locale === 'ar' ? 'تم نسخ الرمز' : 'Token Copied',
+                    });
+                  }}
+                >
+                  <Copy className="h-3.5 w-3.5" />
+                  <span>{locale === 'ar' ? 'نسخ' : 'Copy'}</span>
+                </Button>
+              </div>
+            </div>
+          )}
           <p className="font-mono-tabular pt-1">
             {confirmation.checkInDate} → {confirmation.checkOutDate} ·{' '}
             {confirmation.totalAmount
