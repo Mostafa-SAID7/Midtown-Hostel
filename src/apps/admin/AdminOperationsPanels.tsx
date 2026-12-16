@@ -264,7 +264,7 @@ export function AdminBookingsPanel({ locale }: AdminPanelsProps) {
       header: locale === 'ar' ? 'الحالة' : 'Status',
       sortValue: (b) => b.status,
       render: (b) => (
-        <span className="font-medium capitalize text-[#8F6235] dark:text-[#C89B68]">
+        <span className="whitespace-nowrap font-medium capitalize text-[#8F6235] dark:text-[#C89B68]">
           {b.status.replace(/_/g, ' ')}
         </span>
       ),
