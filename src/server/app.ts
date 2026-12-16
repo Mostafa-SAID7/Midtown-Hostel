@@ -77,15 +77,21 @@ export function createApp() {  const app = express();
   app.use(
     cors({
       origin: (origin, callback) => {
-        if (isAllowedOrigin(origin, corsPolicy)) {
-          callback(null, true);
-          return;
-        }
-        callback(new Error('CORS origin denied'));
+        // A denied origin gets no CORS headers; the guard below turns it into a clear 403
+        // instead of an unhandled middleware error.
+        callback(null, isAllowedOrigin(origin, corsPolicy));
       },
       credentials: true,
     }),
   );
+  app.use((req, res, next) => {
+    const origin = typeof req.headers.origin === 'string' ? req.headers.origin : undefined;
+    if (isAllowedOrigin(origin, corsPolicy)) {
+      next();
+      return;
+    }
+    res.status(403).json({ error: 'Origin not allowed' });
+  });
 
   // Correlation ID and per-route request metrics, ported from the production-readiness
   // branch. The metrics are exposed behind METRICS_TOKEN at /internal/metrics.
