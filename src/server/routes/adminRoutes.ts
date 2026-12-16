@@ -934,7 +934,13 @@ adminRouter.post('/promotions', requirePermission('rates:write'), async (req: Au
       validTo: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
       maxUses: z.number().int().positive().nullable().optional(),
       isActive: z.boolean().default(true),
-    });
+    })
+      .refine((value) => value.discountType !== 'percent' || value.discountValue <= 100, {
+        message: 'Percentage discounts cannot exceed 100%.',
+      })
+      .refine((value) => !value.validFrom || !value.validTo || value.validFrom <= value.validTo, {
+        message: 'Promotion end date must be on or after its start date.',
+      });
     const parsed = schema.safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({ error: 'Invalid promotion data' });
