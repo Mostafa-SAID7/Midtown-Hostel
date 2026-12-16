@@ -1,6 +1,7 @@
 import { addDays, differenceInCalendarDays, format, parseISO } from 'date-fns';
 import { and, asc, eq, gt, inArray, lt, sql } from 'drizzle-orm';
 import { db } from '../../db/index.ts';
+import { computeRoomTypeInventory } from './inventory.ts';
 import {
   bookingRooms,
   bookings,
@@ -198,32 +199,17 @@ export async function calculateAvailabilityAndPricing(
   const options: RoomAvailabilityOption[] = activeRoomTypes
     .sort((a, b) => a.displayOrder - b.displayOrder)
     .map((rt) => {
+      // Inventory policy is shared with reservation allocation (bookingService), so a room
+      // marked occupied, blocked or dirty is never quoted as sellable here either.
       const activeRoomBookings = overlappingRows.filter((row) => row.roomTypeId === rt.id);
-      const assignedRoomIds = new Set(
-        activeRoomBookings
-          .map((row) => row.assignedRoomId)
-          .filter((id): id is number => id !== null),
-      );
-      const unassignedBookingCount = activeRoomBookings.filter((row) => row.assignedRoomId === null).length;
-      const serviceableRooms = allPhysicalRooms.filter((rm) =>
-        rm.roomTypeId === rt.id &&
-        rm.status !== 'archived' &&
-        rm.status !== 'out_of_service' &&
-        rm.housekeepingStatus !== 'maintenance' &&
-        rm.housekeepingStatus !== 'inspecting',
-      );
-      const sellableRooms = serviceableRooms.filter((rm) =>
-        rm.status === 'available' &&
-        rm.housekeepingStatus === 'clean' &&
-        !assignedRoomIds.has(rm.id),
-      );
-      const totalPhysicalRooms = serviceableRooms.length;
-      const occupiedRooms = Math.max(0, totalPhysicalRooms - sellableRooms.length + unassignedBookingCount);
+      const inventory = computeRoomTypeInventory(rt.id, allPhysicalRooms, activeRoomBookings);
+      const totalPhysicalRooms = inventory.totalPhysicalRooms;
+      const occupiedRooms = inventory.occupiedRooms;
 
       const rtRates = rateRows.filter((r) => r.roomTypeId === rt.id);
       const rateByDate = new Map(rtRates.map((r) => [r.rateDate, r]));
 
-      let minCapableInventory = Math.max(0, sellableRooms.length - unassignedBookingCount);
+      let minCapableInventory = inventory.availableRooms;
       let restrictionReason: string | null = null;
 
       // Check date-level restrictions & overrides
