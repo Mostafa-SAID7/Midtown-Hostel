@@ -309,8 +309,24 @@ publicRouter.get('/bookings/lookup', async (req, res) => {
       .innerJoin(roomTypes, eq(bookingRooms.roomTypeId, roomTypes.id))
       .where(eq(bookingRooms.bookingId, rows[0].booking.id));
 
+    // Return only the fields needed by the guest-facing reservation screen.
+    // Never expose internal IDs, guest email/phone, payment metadata, or staff notes.
+    const booking = rows[0].booking;
     res.json({
-      booking: rows[0].booking,
+      booking: {
+        bookingReference: booking.bookingReference,
+        checkInDate: booking.checkInDate,
+        checkOutDate: booking.checkOutDate,
+        nights: booking.nights,
+        adults: booking.adults,
+        children: booking.children,
+        roomsCount: booking.roomsCount,
+        status: booking.status,
+        currency: booking.currency,
+        totalAmount: booking.totalAmount,
+        locale: booking.locale,
+        createdAt: booking.createdAt,
+      },
       guestName: rows[0].guestName,
       rooms: allocated,
     });
