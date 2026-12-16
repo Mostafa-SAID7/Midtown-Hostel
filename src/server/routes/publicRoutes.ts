@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { and, asc, desc, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
-import { db } from '../../db/index.ts';
+import { db, pool } from '../../db/index.ts';
 import {
   amenities,
   bookingRooms,
@@ -30,7 +30,13 @@ export const publicRouter = Router();
 // Readiness endpoint retained for existing monitors; /livez is process-only liveness.
 publicRouter.get('/health', async (_req, res) => {
   try {
-    await db.execute(sql`SELECT 1`);
+    const client = await pool.connect();
+    try {
+      await client.query('SET statement_timeout = 2000');
+      await client.query('SELECT 1');
+    } finally {
+      client.release();
+    }
     res.status(200).json({ ok: true, service: 'new-midtown-api', version: 'v1', dependencies: { postgres: 'ready' } });
   } catch {
     res.status(503).json({ ok: false, service: 'new-midtown-api', dependencies: { postgres: 'unavailable' } });
@@ -203,8 +209,16 @@ publicRouter.get('/availability', async (req, res) => {
     res.json(result);
   } catch (err: unknown) {
     const code = err instanceof Error ? err.message : '';
-    if (code === 'CHECKOUT_BEFORE_CHECKIN' || code === 'INVALID_DATES' || code === 'INVALID_GUEST_COUNTS') {
-      res.status(400).json({ error: 'Check-out date must be after check-in date.' });
+    if (code === 'CHECKOUT_BEFORE_CHECKIN' || code === 'INVALID_DATES') {
+      res.status(400).json({ error: 'Check-out date must be a valid date after check-in date.' });
+      return;
+    }
+    if (code === 'INVALID_GUEST_COUNTS') {
+      res.status(400).json({ error: 'Guest counts and room count must be valid positive integers.' });
+      return;
+    }
+    if (code === 'PROMOTION_INVALID') {
+      res.status(400).json({ error: 'Promotion code is not valid for the selected stay.' });
       return;
     }
     if (code.startsWith('STAY_LENGTH_OUT_OF_BOUNDS:')) {
