@@ -41,17 +41,6 @@ function generateBookingReference(): string {
 }
 
 export async function createReservation(input: CreateBookingInput) {
-  if (input.idempotencyKey) {
-    const existing = await db
-      .select()
-      .from(bookings)
-      .where(eq(bookings.idempotencyKey, input.idempotencyKey))
-      .limit(1);
-    if (existing[0]) {
-      return { booking: existing[0], deduplicated: true };
-    }
-  }
-
   // Server-side availability & pricing evaluation first
   const availability = await calculateAvailabilityAndPricing({
     checkInDate: input.checkInDate,
@@ -77,6 +66,44 @@ export async function createReservation(input: CreateBookingInput) {
 
   // Execute transaction with PostgreSQL advisory lock to prevent concurrent double-booking race conditions
   const created = await db.transaction(async (tx) => {
+    if (input.idempotencyKey) {
+      // Lock by key before checking or inserting so parallel retries cannot create two bookings.
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${input.idempotencyKey}))`);
+      const [existing] = await tx.select({
+        booking: bookings,
+        guestEmail: guests.email,
+        guestName: guests.fullName,
+        guestPhone: guests.phone,
+        guestNationality: guests.nationality,
+        guestMarketingOptIn: guests.marketingOptIn,
+        roomTypeId: bookingRooms.roomTypeId,
+      }).from(bookings)
+        .innerJoin(guests, eq(bookings.guestId, guests.id))
+        .innerJoin(bookingRooms, eq(bookingRooms.bookingId, bookings.id))
+        .where(eq(bookings.idempotencyKey, input.idempotencyKey))
+        .limit(1);
+
+      if (existing) {
+        const sameRequest =
+          existing.booking.checkInDate === input.checkInDate &&
+          existing.booking.checkOutDate === input.checkOutDate &&
+          existing.booking.adults === input.adults &&
+          existing.booking.children === input.children &&
+          existing.booking.roomsCount === input.roomsCount &&
+          existing.roomTypeId === input.roomTypeId &&
+          (existing.booking.promotionCode ?? null) === (input.promotionCode?.trim().toUpperCase() ?? null) &&
+          existing.booking.locale === input.locale &&
+          (existing.booking.specialRequests ?? null) === (input.specialRequests?.trim() || null) &&
+          existing.guestName === input.guest.fullName.trim() &&
+          existing.guestEmail === input.guest.email.trim().toLowerCase() &&
+          existing.guestPhone === input.guest.phone.trim() &&
+          (existing.guestNationality ?? null) === (input.guest.nationality?.trim() || null) &&
+          existing.guestMarketingOptIn === Boolean(input.guest.marketingOptIn);
+        if (!sameRequest) throw new Error('IDEMPOTENCY_KEY_REUSED');
+        return { booking: existing.booking, deduplicated: true as const };
+      }
+    }
+
     await tx.execute(sql`SELECT pg_advisory_xact_lock(${input.roomTypeId})`);
 
     const [rt] = await tx
@@ -94,7 +121,8 @@ export async function createReservation(input: CreateBookingInput) {
       .where(
         and(
           eq(rooms.roomTypeId, input.roomTypeId),
-          sql`${rooms.status} NOT IN ('archived', 'out_of_service')`,
+          eq(rooms.status, 'available'),
+          eq(rooms.housekeepingStatus, 'clean'),
         ),
       );
 
@@ -232,10 +260,18 @@ export async function createReservation(input: CreateBookingInput) {
     }
 
     if (input.promotionCode?.trim()) {
-      await tx
-        .update(promotions)
+      const code = input.promotionCode.trim().toUpperCase();
+      const [reservedPromotion] = await tx.update(promotions)
         .set({ currentUses: sql`${promotions.currentUses} + 1` })
-        .where(eq(promotions.code, input.promotionCode.trim().toUpperCase()));
+        .where(and(
+          eq(promotions.code, code),
+          eq(promotions.isActive, true),
+          sql`(${promotions.maxUses} IS NULL OR ${promotions.currentUses} < ${promotions.maxUses})`,
+          sql`(${promotions.validFrom} IS NULL OR ${promotions.validFrom} <= ${input.checkInDate}::date)`,
+          sql`(${promotions.validTo} IS NULL OR ${promotions.validTo} >= (${input.checkOutDate}::date - 1))`,
+        ))
+        .returning({ id: promotions.id });
+      if (!reservedPromotion) throw new Error('PROMOTION_INVALID');
     }
 
     return {
@@ -245,5 +281,8 @@ export async function createReservation(input: CreateBookingInput) {
     };
   });
 
+  if ('deduplicated' in created && created.deduplicated) {
+    return { booking: created.booking, deduplicated: true };
+  }
   return { ...created, deduplicated: false };
 }
