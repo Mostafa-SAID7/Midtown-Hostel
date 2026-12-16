@@ -36,8 +36,13 @@ async function startServer() {
   const verifyDatabase = async (timeoutMs = 2000) => {
     const client = await pool.connect();
     try {
-      await client.query(`SET statement_timeout = ${Math.max(1, Math.floor(timeoutMs))}`);
+      await client.query('BEGIN');
+      await client.query(`SET LOCAL statement_timeout = ${Math.max(1, Math.floor(timeoutMs))}`);
       await client.query('SELECT 1');
+      await client.query('COMMIT');
+    } catch (error) {
+      await client.query('ROLLBACK').catch(() => undefined);
+      throw error;
     } finally {
       client.release();
     }
