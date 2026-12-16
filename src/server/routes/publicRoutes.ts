@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { and, asc, desc, eq, sql } from 'drizzle-orm';
+import { and, asc, desc, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { db, pool } from '../../db/index.ts';
 import {
@@ -32,8 +32,13 @@ publicRouter.get('/health', async (_req, res) => {
   try {
     const client = await pool.connect();
     try {
-      await client.query('SET statement_timeout = 2000');
+      await client.query('BEGIN');
+      await client.query('SET LOCAL statement_timeout = 2000');
       await client.query('SELECT 1');
+      await client.query('COMMIT');
+    } catch (error) {
+      await client.query('ROLLBACK').catch(() => undefined);
+      throw error;
     } finally {
       client.release();
     }
