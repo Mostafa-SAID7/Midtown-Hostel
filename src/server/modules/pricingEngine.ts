@@ -84,7 +84,7 @@ export async function calculateAvailabilityAndPricing(
   };
   options: RoomAvailabilityOption[];
 }> {
-  const datePattern = /^\\d{4}-\\d{2}-\\d{2}$/;
+  const datePattern = /^\d{4}-\d{2}-\d{2}$/;
   if (!datePattern.test(input.checkInDate) || !datePattern.test(input.checkOutDate)) {
     throw new Error('INVALID_DATES');
   }
