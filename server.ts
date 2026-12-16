@@ -114,6 +114,21 @@ async function startServer() {
     legacyHeaders: false,
   });
   app.use('/api', apiLimiter);
+  // Sensitive public reservation endpoints have stricter IP-based limits than the general API.
+  app.use('/api/v1/bookings/lookup', rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 8,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { error: 'Too many reservation verification attempts. Try again later.' },
+  }));
+  app.use('/api/v1/bookings/cancel', rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 5,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { error: 'Too many cancellation attempts. Try again later.' },
+  }));
 
   app.get('/livez', (_req, res) => res.status(200).json({ ok: true }));
   app.get('/readyz', async (_req, res) => {
