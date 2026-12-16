@@ -7,64 +7,106 @@ import cors from 'cors';
 import express from 'express';
 import rateLimit from 'express-rate-limit';
 import helmet from 'helmet';
+import { pool } from './src/db/index.ts';
 import { publicRouter } from './src/server/routes/publicRoutes.ts';
 import { adminRouter } from './src/server/routes/adminRoutes.ts';
 
 const PORT = Number(process.env['PORT'] || 3000);
 const isProduction = process.env['NODE_ENV'] === 'production';
+const allowedOrigins = new Set(
+  (process.env['CORS_ORIGINS'] || process.env['CORS_ORIGIN'] || process.env['APP_URL'] || '')
+    .split(',')
+    .map((value) => value.trim())
+    .filter(Boolean),
+);
+
+type RequestMetric = { count: number; errors: number; totalDurationMs: number };
+const requestMetrics = new Map<string, RequestMetric>();
+
+function safeCorrelationId(value: string | undefined): string {
+  return value && /^[A-Za-z0-9._-]{1,64}$/.test(value) ? value : crypto.randomUUID();
+}
 
 async function startServer() {
   const app = express();
   const httpServer = http.createServer(app);
   app.set('trust proxy', 1);
 
-  // Security headers (allow Google Fonts & Firebase Auth popups cleanly)
-  app.use(
-    helmet({
-      contentSecurityPolicy: false,
-      crossOriginEmbedderPolicy: false,
-      crossOriginOpenerPolicy: { policy: 'same-origin-allow-popups' },
-    }),
-  );
+  if (isProduction) {
+    // Fail startup rather than accepting traffic when the mandatory database is unavailable.
+    await pool.query({ text: 'SELECT 1', query_timeout: 3000 });
+  }
 
-  // Explicit CORS configuration (no wildcard on authenticated routes)
-  const configuredOrigin = process.env['CORS_ORIGIN'] || process.env['APP_URL'];
-  app.use(
-    cors({
-      origin: (origin, callback) => {
-        if (!origin) {
-          callback(null, true);
-          return;
-        }
-        if (configuredOrigin && origin === configuredOrigin) {
-          callback(null, true);
-          return;
-        }
-        if (
-          origin.startsWith('http://localhost:') ||
-          origin.startsWith('http://127.0.0.1:') ||
-          origin.endsWith('.run.app')
-        ) {
-          callback(null, true);
-          return;
-        }
-        callback(new Error('CORS origin denied'));
+  app.use(helmet({
+    contentSecurityPolicy: isProduction ? {
+      directives: {
+        defaultSrc: ["'self'"],
+        baseUri: ["'self'"],
+        objectSrc: ["'none'"],
+        frameAncestors: ["'none'"],
+        formAction: ["'self'", 'https://checkout.xpay.com'],
+        scriptSrc: ["'self'", "'unsafe-inline'", 'https://www.gstatic.com', 'https://www.googleapis.com'],
+        styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
+        fontSrc: ["'self'", 'data:', 'https://fonts.gstatic.com'],
+        imgSrc: ["'self'", 'data:', 'blob:', 'https:'],
+        connectSrc: ["'self'", 'https://identitytoolkit.googleapis.com', 'https://securetoken.googleapis.com', 'https://www.googleapis.com', 'https://firestore.googleapis.com', 'https://*.googleapis.com'],
+        frameSrc: ["'self'", 'https://*.firebaseapp.com', 'https://accounts.google.com', 'https://checkout.xpay.com'],
+        upgradeInsecureRequests: [],
       },
-      credentials: true,
-    }),
-  );
+    } : false,
+    crossOriginEmbedderPolicy: false,
+    crossOriginOpenerPolicy: { policy: 'same-origin-allow-popups' },
+    frameguard: { action: 'deny' },
+  }));
 
-  // Correlation ID per request
+  app.use(cors({
+    origin: (origin, callback) => {
+      if (!origin) return callback(null, true);
+      if (allowedOrigins.has(origin)) return callback(null, true);
+      if (!isProduction && (origin.startsWith('http://localhost:') || origin.startsWith('http://127.0.0.1:'))) {
+        return callback(null, true);
+      }
+      return callback(Object.assign(new Error('CORS origin denied'), { status: 403 }));
+    },
+    credentials: true,
+    methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Authorization', 'Content-Type', 'X-Correlation-ID', 'Idempotency-Key'],
+    exposedHeaders: ['X-Correlation-ID'],
+    maxAge: 600,
+  }));
+
   app.use((req, res, next) => {
-    const correlationId = (req.headers['x-correlation-id'] as string) || crypto.randomUUID();
+    const startedAt = process.hrtime.bigint();
+    const correlationId = safeCorrelationId(
+      typeof req.headers['x-correlation-id'] === 'string' ? req.headers['x-correlation-id'] : undefined,
+    );
+    res.locals['correlationId'] = correlationId;
     res.setHeader('X-Correlation-ID', correlationId);
+    res.on('finish', () => {
+      const durationMs = Number(process.hrtime.bigint() - startedAt) / 1_000_000;
+      const routeKey = `${req.method} ${req.path}`;
+      const current = requestMetrics.get(routeKey) ?? { count: 0, errors: 0, totalDurationMs: 0 };
+      current.count += 1;
+      current.errors += res.statusCode >= 500 ? 1 : 0;
+      current.totalDurationMs += durationMs;
+      requestMetrics.set(routeKey, current);
+      // Deliberately omit query strings, request bodies, tokens, and guest fields.
+      console.info(JSON.stringify({
+        level: res.statusCode >= 500 ? 'error' : 'info',
+        event: 'http_request',
+        correlationId,
+        method: req.method,
+        path: req.path,
+        statusCode: res.statusCode,
+        durationMs: Number(durationMs.toFixed(2)),
+      }));
+    });
     next();
   });
 
   app.use(express.json({ limit: '1mb' }));
   app.use(express.urlencoded({ extended: false, limit: '1mb' }));
 
-  // Rate limiting on API endpoints
   const apiLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
     max: 300,
@@ -73,54 +115,93 @@ async function startServer() {
   });
   app.use('/api', apiLimiter);
 
-  // Ensure uploads directory exists & serve uploaded authorized media
-  const uploadsDir = path.resolve(process.cwd(), 'public', 'uploads');
-  if (!fs.existsSync(uploadsDir)) {
-    fs.mkdirSync(uploadsDir, { recursive: true });
-  }
-  app.use('/uploads', express.static(uploadsDir));
+  app.get('/livez', (_req, res) => res.status(200).json({ ok: true }));
+  app.get('/readyz', async (_req, res) => {
+    try {
+      await pool.query({ text: 'SELECT 1', query_timeout: 2000 });
+      res.status(200).json({ ok: true, dependencies: { postgres: 'ready' } });
+    } catch {
+      res.status(503).json({ ok: false, dependencies: { postgres: 'unavailable' } });
+    }
+  });
 
-  // Mount versioned API routes
+  const uploadsDir = path.resolve(process.cwd(), 'public', 'uploads');
+  if (!fs.existsSync(uploadsDir)) fs.mkdirSync(uploadsDir, { recursive: true });
+  app.use('/uploads', express.static(uploadsDir, { fallthrough: false, index: false }));
+
   app.use('/api/v1', publicRouter);
   app.use('/api/v1/admin', adminRouter);
-
-  // Centralized API error handler (never leaks SQL/internal stack traces)
-  app.use('/api', (err: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
-    console.error('Unhandled API error:', err);
-    const message =
-      err instanceof Error && err.message.includes('Only JPEG, PNG, and WebP')
-        ? err.message
-        : 'An unexpected server error occurred.';
-    res.status(400).json({ error: message });
-  });
 
   if (!isProduction) {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
-      server: {
-        middlewareMode: true,
-        allowedHosts: true,
-        ws: {
-          server: httpServer,
-        },
-      },
+      server: { middlewareMode: true, allowedHosts: true, ws: { server: httpServer } },
       appType: 'spa',
     });
     app.use(vite.middlewares);
   } else {
     const distDir = path.resolve(process.cwd(), 'dist');
     app.use(express.static(distDir));
-    app.get('*', (_req, res) => {
-      res.sendFile(path.join(distDir, 'index.html'));
-    });
+    app.get('*', (_req, res) => res.sendFile(path.join(distDir, 'index.html')));
   }
 
-  httpServer.listen(PORT, '0.0.0.0', () => {
-    console.log(`New Midtown Cairo platform listening on http://0.0.0.0:${PORT}`);
+  app.use((err: unknown, req: express.Request, res: express.Response, _next: express.NextFunction) => {
+    const error = err as Error & { status?: number; statusCode?: number; type?: string };
+    const status = error.status ?? error.statusCode ??
+      (error.type === 'entity.too.large' ? 413 : error.message === 'CORS origin denied' ? 403 : 500);
+    const safeStatus = status >= 400 && status < 500 ? status : 500;
+    console.error(JSON.stringify({
+      level: 'error',
+      event: 'http_error',
+      correlationId: res.locals['correlationId'],
+      statusCode: safeStatus,
+      errorName: error.name || 'Error',
+      errorType: error.type || 'internal',
+    }));
+    res.status(safeStatus).json({
+      error: safeStatus === 413 ? 'Request body is too large.' :
+        safeStatus === 403 ? 'Request origin is not allowed.' :
+        safeStatus === 400 ? 'Invalid request.' : 'An unexpected server error occurred.',
+      correlationId: res.locals['correlationId'],
+    });
   });
+
+  await new Promise<void>((resolve, reject) => {
+    httpServer.once('error', reject);
+    httpServer.listen(PORT, '0.0.0.0', () => {
+      httpServer.removeListener('error', reject);
+      console.info(JSON.stringify({ level: 'info', event: 'server_started', port: PORT, production: isProduction }));
+      resolve();
+    });
+  });
+
+  let shuttingDown = false;
+  const shutdown = (signal: string) => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    console.info(JSON.stringify({ level: 'info', event: 'shutdown_started', signal }));
+    httpServer.close(async (error) => {
+      try {
+        await pool.end();
+        if (error) {
+          console.error(JSON.stringify({ level: 'error', event: 'shutdown_failed', message: error.message }));
+          process.exitCode = 1;
+        } else {
+          console.info(JSON.stringify({ level: 'info', event: 'shutdown_completed' }));
+        }
+      } catch (closeError) {
+        console.error('Failed to close PostgreSQL pool:', closeError);
+        process.exitCode = 1;
+      }
+    });
+    httpServer.closeIdleConnections?.();
+  };
+  process.once('SIGTERM', () => shutdown('SIGTERM'));
+  process.once('SIGINT', () => shutdown('SIGINT'));
 }
 
-startServer().catch((err) => {
+startServer().catch(async (err) => {
   console.error('Failed to start server:', err);
+  try { await pool.end(); } catch { /* preserve the startup error */ }
   process.exit(1);
 });
