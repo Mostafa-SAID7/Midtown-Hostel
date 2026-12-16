@@ -15,8 +15,7 @@ declare global {
 const connectionString = process.env['DATABASE_URL']?.trim();
 const sslConfig = process.env['SQL_SSL'] === 'disable' ? false : { rejectUnauthorized: false };
 
-export const createPool = () => {
-  if (!global._postgresPool) {
+export const createPool = () => {  if (!global._postgresPool) {
     global._postgresPool = new Pool(
       connectionString
         ? {
@@ -49,3 +48,24 @@ export const createPool = () => {
 const pool = createPool();
 export const db = drizzle(pool, { schema });
 export { pool };
+
+/**
+ * Fails fast when the process has no usable database configuration, with a message that
+ * names the missing variables instead of a connection error to "undefined".
+ * Returns null when the configuration is usable.
+ */
+export function describeDatabaseConfigProblem(): string | null {
+  if (connectionString) return null;
+  const missing = [
+    !process.env['SQL_HOST'] && 'SQL_HOST',
+    !process.env['SQL_DB_NAME'] && 'SQL_DB_NAME',
+    !(process.env['SQL_USER'] || process.env['SQL_ADMIN_USER']) && 'SQL_USER',
+    !(process.env['SQL_PASSWORD'] || process.env['SQL_ADMIN_PASSWORD']) && 'SQL_PASSWORD',
+  ].filter(Boolean);
+  if (missing.length === 0) return null;
+  return `Database is not configured: set DATABASE_URL, or the discrete variables (missing: ${missing.join(', ')})`;
+}
+
+export function isDatabaseConfigured(): boolean {
+  return describeDatabaseConfigProblem() === null;
+}

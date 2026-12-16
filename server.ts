@@ -2,7 +2,7 @@ import 'dotenv/config';
 import http from 'http';
 import path from 'path';
 import express from 'express';
-import { pool } from './src/db/index.ts';
+import { pool, describeDatabaseConfigProblem } from './src/db/index.ts';
 import { createApp } from './src/server/app.ts';
 
 /**
@@ -14,6 +14,18 @@ const PORT = Number(process.env['PORT'] || 3000);
 const isProduction = process.env['NODE_ENV'] === 'production';
 
 async function startServer() {
+  // Validate the database configuration before binding the port. In production a missing
+  // database means every booking and admin request would fail, so the process stops here
+  // with a message that names the variable instead of serving a broken site.
+  const databaseProblem = describeDatabaseConfigProblem();
+  if (databaseProblem) {
+    if (isProduction) {
+      console.error(JSON.stringify({ level: 'error', event: 'startup_failed', reason: databaseProblem }));
+      process.exit(1);
+    }
+    console.warn(JSON.stringify({ level: 'warn', event: 'database_not_configured', reason: databaseProblem }));
+  }
+
   const app = createApp();
   const httpServer = http.createServer(app);
 

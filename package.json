@@ -11,9 +11,12 @@
     "clean": "rm -rf dist dist-server",
     "lint": "tsc --noEmit",
     "db:generate": "drizzle-kit generate --config=src/db/drizzle.config.ts",
-    "db:migrate": "drizzle-kit migrate --config=src/db/drizzle.config.ts",
+    "db:migrate": "node --import tsx scripts/db/migrate.ts",
     "db:check": "drizzle-kit check --config=src/db/drizzle.config.ts",
-    "test": "node --import tsx --test tests/*.test.ts"
+    "test": "node --import tsx --test tests/*.test.ts",
+    "db:status": "node --import tsx scripts/db/status.ts",
+    "db:baseline": "node --import tsx scripts/db/baseline.ts",
+    "db:migrate:kit": "drizzle-kit migrate --config=src/db/drizzle.config.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1191.0",

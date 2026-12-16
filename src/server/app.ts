@@ -3,9 +3,10 @@ import fs from 'fs';
 import path from 'path';
 import cors from 'cors';
 import express from 'express';
+import type { PoolClient } from 'pg';
 import rateLimit from 'express-rate-limit';
 import helmet from 'helmet';
-import { pool } from '../db/index.ts';
+import { isDatabaseConfigured, pool } from '../db/index.ts';
 import { getStoredObject } from './modules/mediaStorage.ts';
 import { handleXPayWebhook, startXPayCheckout } from './modules/xpayWebhook.ts';
 import { publicRouter } from './routes/publicRoutes.ts';
@@ -19,8 +20,36 @@ import { adminRouter } from './routes/adminRoutes.ts';
  * place is what makes /api/v1 real in production instead of a 404, and it is the reason
  * this file has no vite import and no static file serving in it.
  */
-export function createApp() {
-  const app = express();
+interface SchemaState {
+  appliedMigrations: number;
+  historyTable: 'present' | 'missing';
+}
+
+// Readiness is polled, so the migration count is cached briefly: it changes only when a
+// deployment step runs, and one query per probe is wasted work against a pooled database.
+const SCHEMA_CACHE_MS = 30_000;
+let cachedSchemaState: { at: number; state: SchemaState } | null = null;
+
+async function readSchemaState(client: PoolClient): Promise<SchemaState> {
+  if (cachedSchemaState && Date.now() - cachedSchemaState.at < SCHEMA_CACHE_MS) {
+    return cachedSchemaState.state;
+  }
+  let state: SchemaState = { appliedMigrations: 0, historyTable: 'missing' };
+  try {
+    const { rows } = await client.query<{ count: string }>(
+      'select count(*)::text as count from drizzle.__drizzle_migrations',
+    );
+    state = { appliedMigrations: Number(rows[0]?.count ?? 0), historyTable: 'present' };
+  } catch (error) {
+    const code = (error as { code?: string }).code;
+    // 42P01 undefined_table, 3F000 invalid_schema_name: migrations were never run here.
+    if (code !== '42P01' && code !== '3F000') throw error;
+  }
+  cachedSchemaState = { at: Date.now(), state };
+  return state;
+}
+
+export function createApp() {  const app = express();
   app.set('trust proxy', 1);
 
   // Security headers (allow Google Fonts & Firebase Auth popups cleanly)
@@ -153,14 +182,29 @@ export function createApp() {
     res.status(200).json({ ok: true });
   });
   app.get('/readyz', async (_req, res) => {
+    if (!isDatabaseConfigured()) {
+      res.status(503).json({ ok: false, dependencies: { postgres: 'not_configured' } });
+      return;
+    }
     try {
       const client = await pool.connect();
       try {
         await client.query('SELECT 1');
+        const schema = await readSchemaState(client);
+        const requireMigrations = process.env['REQUIRE_MIGRATIONS'] === 'true';
+        const migrationsOk = !requireMigrations || schema.appliedMigrations > 0;
+        res.status(migrationsOk ? 200 : 503).json({
+          ok: migrationsOk,
+          dependencies: { postgres: 'ready' },
+          schema: {
+            appliedMigrations: schema.appliedMigrations,
+            historyTable: schema.historyTable,
+            required: requireMigrations,
+          },
+        });
       } finally {
         client.release();
       }
-      res.status(200).json({ ok: true, dependencies: { postgres: 'ready' } });
     } catch {
       res.status(503).json({ ok: false, dependencies: { postgres: 'unavailable' } });
     }
