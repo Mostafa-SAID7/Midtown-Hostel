@@ -58,6 +58,99 @@ export interface RoomAvailabilityOption {
   totalAmount: number | null;
 }
 
+export interface PricingRuleLike {
+  ruleType: string;
+  startDate: string | null;
+  endDate: string | null;
+  minNights: number | null;
+  adjustmentType: string;
+  adjustmentValue: string | number;
+}
+
+export const SUPPORTED_PRICING_RULE_TYPES = ['seasonal', 'weekend', 'length_of_stay'] as const;
+
+/** Thu/Fri/Sat nights are the weekend this hotel prices; Sunday-Wednesday are not. */
+export function isWeekendNight(date: string): boolean {
+  const dayOfWeek = parseISO(date).getDay();
+  return dayOfWeek === 4 || dayOfWeek === 5 || dayOfWeek === 6;
+}
+
+/**
+ * A rule whose type has no defined semantics must stop the quote instead of being ignored,
+ * because ignoring it silently quotes a rate the hotel never configured.
+ */
+export function hasUnsupportedPricingRule(rules: readonly { ruleType: string }[]): boolean {
+  return rules.some(
+    (rule) => !SUPPORTED_PRICING_RULE_TYPES.includes(rule.ruleType as (typeof SUPPORTED_PRICING_RULE_TYPES)[number]),
+  );
+}
+
+/**
+ * One night's rate after every active rule, in rule order: percent adjustments compound on
+ * the running value, fixed adjustments add to it, and a night never goes below zero.
+ */
+export function applyPricingRulesToNightlyRate(
+  baseRate: number,
+  rules: readonly PricingRuleLike[],
+  date: string,
+  nights: number,
+): number {
+  let value = baseRate;
+  for (const rule of rules) {
+    const inRange = (!rule.startDate || date >= rule.startDate) && (!rule.endDate || date <= rule.endDate);
+    const minNightsOk = !rule.minNights || nights >= rule.minNights;
+    const typeMatches =
+      rule.ruleType === 'seasonal' ||
+      rule.ruleType === 'length_of_stay' ||
+      (rule.ruleType === 'weekend' && isWeekendNight(date));
+    if (!inRange || !minNightsOk || !typeMatches) continue;
+    const adjustment = Number(rule.adjustmentValue);
+    if (rule.adjustmentType === 'percent') {
+      value = value * (1 + adjustment / 100);
+    } else {
+      value = value + adjustment;
+    }
+  }
+  return Math.max(0, Number(value.toFixed(2)));
+}
+
+export interface PromotionEligibilityLike {
+  validFrom: string | null;
+  validTo: string | null;
+  maxUses: number | null;
+  currentUses: number;
+  discountType: string;
+  discountValue: string | number;
+}
+
+export type PromotionRejection =
+  | 'PROMOTION_NOT_STARTED'
+  | 'PROMOTION_EXPIRED'
+  | 'PROMOTION_EXHAUSTED'
+  | 'PROMOTION_DISCOUNT_INVALID';
+
+/**
+ * Promotion dates describe eligible stay nights and checkout is exclusive, so the last
+ * stay night - not the checkout date - has to fall inside the window.
+ */
+export function promotionRejectionReason(
+  promo: PromotionEligibilityLike,
+  checkInDate: string,
+  checkOutDate: string,
+): PromotionRejection | null {
+  const lastStayNight = enumerateStayDates(checkInDate, checkOutDate).slice(-1)[0] ?? checkInDate;
+  if (promo.validFrom && checkInDate < promo.validFrom) return 'PROMOTION_NOT_STARTED';
+  if (promo.validTo && lastStayNight > promo.validTo) return 'PROMOTION_EXPIRED';
+  if (promo.maxUses !== null && promo.currentUses >= promo.maxUses) return 'PROMOTION_EXHAUSTED';
+  const discountValue = Number(promo.discountValue);
+  const discountValid =
+    Number.isFinite(discountValue) &&
+    discountValue >= 0 &&
+    (promo.discountType === 'fixed' || (promo.discountType === 'percent' && discountValue <= 100));
+  if (!discountValid) return 'PROMOTION_DISCOUNT_INVALID';
+  return null;
+}
+
 export const ACTIVE_BOOKING_STATUSES = ['pending_confirmation', 'confirmed', 'checked_in'];
 
 export function enumerateStayDates(checkInDate: string, checkOutDate: string): string[] {
@@ -158,7 +251,7 @@ export async function calculateAvailabilityAndPricing(
     .orderBy(asc(pricingRules.id));
 
   // Never silently quote a rate when an active legacy rule has no defined semantics.
-  if (activeRules.some((rule) => !['seasonal', 'weekend', 'length_of_stay'].includes(rule.ruleType))) {
+  if (hasUnsupportedPricingRule(activeRules)) {
     throw new Error('UNSUPPORTED_PRICING_RULE');
   }
 
@@ -171,19 +264,11 @@ export async function calculateAvailabilityAndPricing(
       .where(and(eq(promotions.code, code), eq(promotions.isActive, true)))
       .limit(1);
     if (promo) {
-      const lastStayNight = stayDates[stayDates.length - 1];
-      // Promotion dates describe eligible stay nights; checkout is exclusive.
-      const validFromOk = !promo.validFrom || input.checkInDate >= promo.validFrom;
-      const validToOk = !promo.validTo || lastStayNight <= promo.validTo;
-      const usesOk = promo.maxUses === null || promo.currentUses < promo.maxUses;
-      const discountValue = Number(promo.discountValue);
-      const discountValid = Number.isFinite(discountValue) && discountValue >= 0 &&
-        (promo.discountType === 'fixed' || (promo.discountType === 'percent' && discountValue <= 100));
-      if (validFromOk && validToOk && usesOk && discountValid) {
-        activePromo = promo;
-      } else {
+      const rejection = promotionRejectionReason(promo, input.checkInDate, input.checkOutDate);
+      if (rejection) {
         throw new Error('PROMOTION_INVALID');
       }
+      activePromo = promo;
     } else {
       throw new Error('PROMOTION_INVALID');
     }
@@ -270,29 +355,9 @@ export async function calculateAvailabilityAndPricing(
       let totalAmount: number | null = null;
 
       if (pricingConfigured) {
-        const adjustedNights = nightlyBreakdown.map((n) => {
-          let val = n.rate as number;
-          for (const rule of activeRules) {
-            const inRange =
-              (!rule.startDate || n.date >= rule.startDate) &&
-              (!rule.endDate || n.date <= rule.endDate);
-            const minNightsOk = !rule.minNights || nights >= rule.minNights;
-            const dow = parseISO(n.date).getDay();
-            const typeMatches =
-              rule.ruleType === 'seasonal' ||
-              rule.ruleType === 'length_of_stay' ||
-              (rule.ruleType === 'weekend' && (dow === 4 || dow === 5 || dow === 6));
-            if (inRange && minNightsOk && typeMatches) {
-              const adj = Number(rule.adjustmentValue);
-              if (rule.adjustmentType === 'percent') {
-                val = val * (1 + adj / 100);
-              } else {
-                val = val + adj;
-              }
-            }
-          }
-          return Math.max(0, Number(val.toFixed(2)));
-        });
+        const adjustedNights = nightlyBreakdown.map((n) =>
+          applyPricingRulesToNightlyRate(n.rate as number, activeRules, n.date, nights),
+        );
 
         subtotalPerRoom = Number(adjustedNights.reduce((s, v) => s + v, 0).toFixed(2));
         averageNightlyRate = Number((subtotalPerRoom / nights).toFixed(2));
