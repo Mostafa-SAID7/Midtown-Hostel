@@ -1,5 +1,5 @@
 import crypto from 'crypto';
-import { and, eq, gt, inArray, lt, sql } from 'drizzle-orm';
+import { and, eq, gt, inArray, lt, ne, sql } from 'drizzle-orm';
 import { db } from '../../db/index.ts';
 import {
   bookingRooms,
@@ -13,6 +13,7 @@ import {
   roomTypes,
 } from '../../db/schema.ts';
 import { ACTIVE_BOOKING_STATUSES, calculateAvailabilityAndPricing } from './pricingEngine.ts';
+import { computeRoomTypeInventory, isSellableRoom, roomBlockReason } from './inventory.ts';
 
 export interface CreateBookingInput {
   idempotencyKey?: string;
@@ -129,15 +130,13 @@ export async function createReservation(input: CreateBookingInput) {
       throw new Error('ROOM_CAPACITY_EXCEEDED');
     }
 
-    const usableRooms = await tx
+    const physicalRooms = await tx
       .select()
       .from(rooms)
       .where(
         and(
           eq(rooms.hotelId, hotel.id),
           eq(rooms.roomTypeId, input.roomTypeId),
-          eq(rooms.status, 'available'),
-          eq(rooms.housekeepingStatus, 'clean'),
         ),
       );
 
@@ -156,16 +155,14 @@ export async function createReservation(input: CreateBookingInput) {
         ),
       );
 
-    const assignedSet = new Set(
-      overlappingRoomRows.map((r) => r.assignedRoomId).filter((id): id is number => id !== null),
-    );
-    const unassignedBookingCount = overlappingRoomRows.filter((r) => r.assignedRoomId === null).length;
-    // Assigned rooms are removed from candidates; null allocations reserve capacity separately.
-    const candidatePhysicalRooms = usableRooms.filter((r) => !assignedSet.has(r.id));
-    if (candidatePhysicalRooms.length - unassignedBookingCount < input.roomsCount) {
+    // Same inventory policy the availability quote used: occupied, blocked and dirty
+    // units are never candidates, and units held by an overlapping active booking are
+    // removed. Unassigned allocations reserve capacity separately.
+    const inventory = computeRoomTypeInventory(input.roomTypeId, physicalRooms, overlappingRoomRows);
+    if (inventory.availableRooms < input.roomsCount) {
       throw new Error('CONCURRENT_AVAILABILITY_EXHAUSTED');
     }
-    const allocatablePhysicalRooms = candidatePhysicalRooms.slice(unassignedBookingCount);
+    const allocatablePhysicalRooms = inventory.sellableRooms.slice(inventory.unassignedAllocations);
 
     const cleanEmail = input.guest.email.trim().toLowerCase();
     const [guestRow] = await tx
@@ -239,8 +236,16 @@ export async function createReservation(input: CreateBookingInput) {
       .returning();
 
     const perRoomCapacity = requiredGuestsPerRoom;
+    const usedRoomIds = new Set<number>();
     for (let i = 0; i < input.roomsCount; i++) {
       const assignedRoom = allocatablePhysicalRooms[i];
+      if (assignedRoom) {
+        // Belt and braces inside the lock: never hand out the same unit twice.
+        if (!isSellableRoom(assignedRoom) || usedRoomIds.has(assignedRoom.id)) {
+          throw new Error('CONCURRENT_AVAILABILITY_EXHAUSTED');
+        }
+        usedRoomIds.add(assignedRoom.id);
+      }
       await tx.insert(bookingRooms).values({
         bookingId: bookingRow.id,
         roomTypeId: rt.id,
@@ -301,4 +306,92 @@ export async function createReservation(input: CreateBookingInput) {
     return { booking: created.booking, deduplicated: true };
   }
   return { ...created, deduplicated: false };
+}
+
+export interface ManualRoomAssignmentInput {
+  bookingId: number;
+  bookingRoomId: number;
+  /** null clears the allocation and leaves the unit unassigned. */
+  assignedRoomId: number | null;
+}
+
+export type ManualRoomAssignmentResult =
+  | { ok: true }
+  | { ok: false; error: string };
+
+/**
+ * Front-desk assignment of a physical unit to one booking-room allocation.
+ *
+ * Enforces the same inventory policy as online booking: the unit must belong to the same
+ * hotel and room type, must not be out of service, archived, in maintenance or inspecting,
+ * and must not already be held by another active booking for overlapping dates.
+ */
+export async function assignPhysicalRoomToBooking(
+  input: ManualRoomAssignmentInput,
+): Promise<ManualRoomAssignmentResult> {
+  return db.transaction(async (tx) => {
+    const [target] = await tx
+      .select({ bookingRoom: bookingRooms, booking: bookings })
+      .from(bookingRooms)
+      .innerJoin(bookings, eq(bookingRooms.bookingId, bookings.id))
+      .where(and(eq(bookingRooms.id, input.bookingRoomId), eq(bookingRooms.bookingId, input.bookingId)))
+      .limit(1);
+    if (!target) {
+      return { ok: false as const, error: 'BOOKING_ROOM_NOT_FOUND' };
+    }
+
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(${target.bookingRoom.roomTypeId})`);
+
+    if (input.assignedRoomId === null) {
+      await tx
+        .update(bookingRooms)
+        .set({ assignedRoomId: null })
+        .where(eq(bookingRooms.id, input.bookingRoomId));
+      return { ok: true as const };
+    }
+
+    const [room] = await tx.select().from(rooms).where(eq(rooms.id, input.assignedRoomId)).limit(1);
+    if (!room) {
+      return { ok: false as const, error: 'ROOM_NOT_FOUND' };
+    }
+    if (room.hotelId !== target.booking.hotelId) {
+      return { ok: false as const, error: 'ROOM_WRONG_HOTEL' };
+    }
+    if (room.roomTypeId !== target.bookingRoom.roomTypeId) {
+      return { ok: false as const, error: 'ROOM_WRONG_ROOM_TYPE' };
+    }
+
+    const blockReason = roomBlockReason(room);
+    if (blockReason) {
+      return { ok: false as const, error: `ROOM_OUT_OF_INVENTORY: ${blockReason}` };
+    }
+    if (room.status === 'occupied' && target.booking.status !== 'checked_in') {
+      // Occupied units are only assignable while recording the checked-in guest's unit.
+      return { ok: false as const, error: 'ROOM_OCCUPIED' };
+    }
+
+    const [conflict] = await tx
+      .select({ id: bookingRooms.id })
+      .from(bookingRooms)
+      .innerJoin(bookings, eq(bookingRooms.bookingId, bookings.id))
+      .where(
+        and(
+          eq(bookingRooms.assignedRoomId, room.id),
+          ne(bookingRooms.id, input.bookingRoomId),
+          inArray(bookings.status, ACTIVE_BOOKING_STATUSES),
+          lt(bookings.checkInDate, target.booking.checkOutDate),
+          gt(bookings.checkOutDate, target.booking.checkInDate),
+        ),
+      )
+      .limit(1);
+    if (conflict) {
+      return { ok: false as const, error: 'ROOM_ALREADY_ASSIGNED' };
+    }
+
+    await tx
+      .update(bookingRooms)
+      .set({ assignedRoomId: room.id })
+      .where(eq(bookingRooms.id, input.bookingRoomId));
+    return { ok: true as const };
+  });
 }

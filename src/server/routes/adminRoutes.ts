@@ -35,6 +35,8 @@ import {
 } from '../../db/schema.ts';
 import { type AuthRequest, requireAuth, requirePermission } from '../middleware/auth.ts';
 import { ACTIVE_BOOKING_STATUSES } from '../modules/pricingEngine.ts';
+import { assignPhysicalRoomToBooking } from '../modules/bookingService.ts';
+import { BLOCKED_HOUSEKEEPING_STATUSES, BLOCKED_ROOM_STATUSES } from '../modules/inventory.ts';
 import { channelManagerAdapter, getPaymentProvider } from '../modules/paymentAndChannelAdapters.ts';
 
 export const adminRouter = Router();
@@ -553,18 +555,49 @@ adminRouter.patch('/rooms/:id', requirePermission('rooms:write'), async (req: Au
       status: z.enum(['available', 'occupied', 'out_of_service', 'archived']).optional(),
       housekeepingStatus: z.enum(['clean', 'dirty', 'inspecting', 'maintenance']).optional(),
       notes: z.string().max(400).nullable().optional(),
+      acknowledgeActiveBookings: z.boolean().optional(),
     });
     const parsed = schema.safeParse(req.body);
     if (!Number.isInteger(id) || !parsed.success) {
       res.status(400).json({ error: 'Invalid room unit update' });
       return;
     }
+
+    // Taking a unit out of inventory while an active booking still holds it would make the
+    // booking and the room status contradict each other, so it needs an explicit override.
+    const takesUnitOutOfInventory =
+      (parsed.data.status !== undefined && BLOCKED_ROOM_STATUSES.includes(parsed.data.status)) ||
+      (parsed.data.housekeepingStatus !== undefined &&
+        BLOCKED_HOUSEKEEPING_STATUSES.includes(parsed.data.housekeepingStatus));
+    if (takesUnitOutOfInventory && !parsed.data.acknowledgeActiveBookings) {
+      const holdingBookings = await db
+        .select({ bookingReference: bookings.bookingReference, status: bookings.status })
+        .from(bookingRooms)
+        .innerJoin(bookings, eq(bookingRooms.bookingId, bookings.id))
+        .where(
+          and(
+            eq(bookingRooms.assignedRoomId, id),
+            inArray(bookings.status, ACTIVE_BOOKING_STATUSES),
+            gte(bookings.checkOutDate, new Date().toISOString().slice(0, 10)),
+          ),
+        );
+      if (holdingBookings.length > 0) {
+        res.status(409).json({
+          error: 'ROOM_HELD_BY_ACTIVE_BOOKINGS',
+          bookings: holdingBookings,
+          hint: 'Reassign those bookings first, or resend with acknowledgeActiveBookings: true.',
+        });
+        return;
+      }
+    }
+
+    const { acknowledgeActiveBookings: _acknowledge, ...roomUpdates } = parsed.data;
     const [updated] = await db
       .update(rooms)
-      .set({ ...parsed.data, updatedAt: new Date() })
+      .set({ ...roomUpdates, updatedAt: new Date() })
       .where(eq(rooms.id, id))
       .returning();
-    await logAudit(req, 'room_unit_updated', 'room', id, parsed.data);
+    await logAudit(req, 'room_unit_updated', 'room', id, roomUpdates);
     res.json({ room: updated });
   } catch (err) {
     console.error('Update room unit error:', err);
@@ -715,10 +748,15 @@ adminRouter.patch('/bookings/:id', requirePermission('bookings:manage'), async (
     }
 
     if (parsed.data.bookingRoomId && parsed.data.assignedRoomId !== undefined) {
-      await db
-        .update(bookingRooms)
-        .set({ assignedRoomId: parsed.data.assignedRoomId })
-        .where(and(eq(bookingRooms.id, parsed.data.bookingRoomId), eq(bookingRooms.bookingId, id)));
+      const assignment = await assignPhysicalRoomToBooking({
+        bookingId: id,
+        bookingRoomId: parsed.data.bookingRoomId,
+        assignedRoomId: parsed.data.assignedRoomId,
+      });
+      if (!assignment.ok) {
+        res.status(409).json({ error: assignment.error });
+        return;
+      }
     }
 
     await logAudit(req, 'booking_updated', 'booking', id, parsed.data);
