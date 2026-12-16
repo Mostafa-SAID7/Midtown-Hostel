@@ -885,11 +885,11 @@ adminRouter.post('/pricing-rules', requirePermission('rates:write'), async (req:
     const schema = z.object({
       nameEn: z.string().min(2).max(120),
       nameAr: z.string().min(2).max(120),
-      ruleType: z.enum(['seasonal', 'weekend', 'occupancy', 'length_of_stay']),
+      ruleType: z.enum(['seasonal', 'weekend', 'length_of_stay']),
       startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
       endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
       adjustmentType: z.enum(['percent', 'fixed']),
-      adjustmentValue: z.number(),
+      adjustmentValue: z.number().finite().min(-100).max(1000),
       minNights: z.number().int().min(1).nullable().optional(),
       isActive: z.boolean().default(true),
     });
@@ -929,7 +929,7 @@ adminRouter.post('/promotions', requirePermission('rates:write'), async (req: Au
       nameEn: z.string().min(2).max(120),
       nameAr: z.string().min(2).max(120),
       discountType: z.enum(['percent', 'fixed']),
-      discountValue: z.number().positive(),
+      discountValue: z.number().positive().max(1000000),
       validFrom: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
       validTo: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
       maxUses: z.number().int().positive().nullable().optional(),
