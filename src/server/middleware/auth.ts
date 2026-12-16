@@ -41,7 +41,6 @@ async function syncAndLoadStaffUser(decoded: DecodedIdToken): Promise<AuthUserCo
     if (existing) {
       const isConfiguredOwner = Boolean(ownerEmail) && email === ownerEmail;
       const [superAdminRole] = await tx.select().from(roles).where(eq(roles.slug, 'super_admin')).limit(1);
-      const [receptionistRole] = await tx.select().from(roles).where(eq(roles.slug, 'receptionist')).limit(1);
       let roleId = existing.roleId;
       let shouldAuditBootstrap = false;
 
