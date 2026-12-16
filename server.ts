@@ -33,9 +33,19 @@ async function startServer() {
   const httpServer = http.createServer(app);
   app.set('trust proxy', 1);
 
+  const verifyDatabase = async (timeoutMs = 2000) => {
+    const client = await pool.connect();
+    try {
+      await client.query(`SET statement_timeout = ${Math.max(1, Math.floor(timeoutMs))}`);
+      await client.query('SELECT 1');
+    } finally {
+      client.release();
+    }
+  };
+
   if (isProduction) {
     // Fail startup rather than accepting traffic when the mandatory database is unavailable.
-    await pool.query({ text: 'SELECT 1', query_timeout: 3000 });
+    await verifyDatabase(3000);
   }
 
   app.use(helmet({
@@ -158,7 +168,7 @@ async function startServer() {
   app.get('/livez', (_req, res) => res.status(200).json({ ok: true }));
   app.get('/readyz', async (_req, res) => {
     try {
-      await pool.query({ text: 'SELECT 1', query_timeout: 2000 });
+      await verifyDatabase(2000);
       res.status(200).json({ ok: true, dependencies: { postgres: 'ready' } });
     } catch {
       res.status(503).json({ ok: false, dependencies: { postgres: 'unavailable' } });
