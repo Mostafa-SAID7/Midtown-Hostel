@@ -1,6 +1,7 @@
 import { and, eq } from 'drizzle-orm';
 import { db } from '../../db/index.ts';
 import { bookings, guests, payments } from '../../db/schema.ts';
+import { usdToEgpRate } from './fxRate.ts';
 import { createCheckoutSession, isXPayConfigured, verifyWebhook } from './xpay.ts';
 
 /**
@@ -20,21 +21,21 @@ import { createCheckoutSession, isXPayConfigured, verifyWebhook } from './xpay.t
 const AMOUNT_TOLERANCE_MINOR_UNITS = 1;
 
 /**
- * XPay settles this account in EGP, so a USD booking total has to be converted before a
- * session is opened or a charge is reconciled. The rate is configuration, not a constant
- * in code: XPAY_EGP_PER_USD, defaulting to the researched 50.
+ * XPay settles this account in EGP, so a USD booking total has to be converted. The rate
+ * comes from fxRate.ts (live, cached for an hour, pinnable by XPAY_EGP_PER_USD) and the
+ * exact rate used is written onto the payment row, so a charge can always be reconciled
+ * against the rate of that moment.
  */
 const CHARGE_CURRENCY = (process.env['XPAY_CHARGE_CURRENCY'] || 'EGP').toUpperCase();
-const EGP_PER_USD = Number(process.env['XPAY_EGP_PER_USD'] || '50');
 
 /** The amount this booking should cost in the charge currency, in minor units. */
-function expectedChargeMinorUnits(totalAmount: string | null, bookingCurrency: string): number | null {
+function chargeMinorUnits(totalAmount: string | null, bookingCurrency: string, egpPerUsd: number): number | null {
   const total = Number(totalAmount);
   if (!Number.isFinite(total)) return null;
   const from = (bookingCurrency || 'USD').toUpperCase();
   if (from === CHARGE_CURRENCY) return Math.round(total * 100);
-  if (from === 'USD' && CHARGE_CURRENCY === 'EGP' && Number.isFinite(EGP_PER_USD)) {
-    return Math.round(total * EGP_PER_USD * 100);
+  if (from === 'USD' && CHARGE_CURRENCY === 'EGP' && Number.isFinite(egpPerUsd) && egpPerUsd > 0) {
+    return Math.round(total * egpPerUsd * 100);
   }
   // No conversion path: refuse rather than charge a wrong number.
   return null;
@@ -93,7 +94,33 @@ export async function handleXPayWebhook(input: {
   const [booking] = await db.select().from(bookings).where(eq(bookings.id, bookingId)).limit(1);
   if (!booking) return { status: 404, body: { error: 'unknown_booking' } };
 
-  const expectedMinorUnits = expectedChargeMinorUnits(booking.totalAmount, booking.currency);
+  // Reconcile against what this session was actually opened for. The session row written at
+  // checkout carries the amount and the rate of that moment, so a rate that moved between
+  // checkout and payment can never make a legitimate payment look wrong.
+  const [sessionRow] = await db
+    .select()
+    .from(payments)
+    .where(and(eq(payments.providerIntentId, event.sessionId), eq(payments.provider, 'xpay')))
+    .limit(1);
+
+  let expectedMinorUnits: number | null = null;
+  let fxUsed: number | null = null;
+  if (sessionRow && sessionRow.status !== 'failed') {
+    const stored = Number(sessionRow.amount);
+    if (Number.isFinite(stored) && stored > 0) expectedMinorUnits = Math.round(stored * 100);
+    const meta = sessionRow.metadata as Record<string, unknown> | null;
+    const storedRate = Number(meta?.['fxRate']);
+    if (Number.isFinite(storedRate) && storedRate > 0) fxUsed = storedRate;
+  }
+  if (expectedMinorUnits === null) {
+    const metaRate = Number(event.metadata['fxRate']);
+    const rate = Number.isFinite(metaRate) && metaRate > 0 ? metaRate : (await usdToEgpRate())?.rate;
+    if (rate === undefined) {
+      return { status: 503, body: { error: 'fx_rate_unavailable' } };
+    }
+    fxUsed = rate;
+    expectedMinorUnits = chargeMinorUnits(booking.totalAmount, booking.currency, rate);
+  }
   const eventCurrency = (event.currency || CHARGE_CURRENCY).toUpperCase();
 
   // 2. Idempotency on the provider event id: the unique index on idempotency_key is what
@@ -116,6 +143,7 @@ export async function handleXPayWebhook(input: {
           eventType: event.type,
           sessionId: event.sessionId,
           reportedAmountMinorUnits: event.amountMinorUnits,
+          fxRate: fxUsed,
         },
       })
       .returning({ id: payments.id });
@@ -223,7 +251,13 @@ export async function startXPayCheckout(input: {
   if (booking.paymentStatus === 'paid') return { status: 409, body: { error: 'already_paid' } };
   if (booking.status === 'cancelled') return { status: 409, body: { error: 'booking_cancelled' } };
 
-  const amountMinorUnits = expectedChargeMinorUnits(booking.totalAmount, booking.currency);
+  const fx = await usdToEgpRate();
+  if (!fx) {
+    // No live rate and no last good one: refuse rather than charge a guessed number.
+    return { status: 503, body: { error: 'fx_rate_unavailable' } };
+  }
+
+  const amountMinorUnits = chargeMinorUnits(booking.totalAmount, booking.currency, fx.rate);
   if (amountMinorUnits === null || amountMinorUnits < 1) {
     return { status: 409, body: { error: 'booking_has_no_total' } };
   }
@@ -233,7 +267,12 @@ export async function startXPayCheckout(input: {
     currency: CHARGE_CURRENCY,
     description: `New Midtown Cairo reservation ${booking.bookingReference}`,
     returnUrl: input.returnUrl,
-    metadata: { bookingId: String(booking.id), bookingRef: booking.bookingReference },
+    metadata: {
+      bookingId: String(booking.id),
+      bookingRef: booking.bookingReference,
+      fxRate: String(fx.rate),
+      chargeCurrency: CHARGE_CURRENCY,
+    },
   });
 
   await db
@@ -249,7 +288,15 @@ export async function startXPayCheckout(input: {
     amount: (amountMinorUnits / 100).toFixed(2),
     currency: CHARGE_CURRENCY,
     status: 'pending',
-    metadata: { sessionId: session.id, createdFrom: 'checkout' },
+    metadata: {
+      sessionId: session.id,
+      createdFrom: 'checkout',
+      fxRate: fx.rate,
+      fxSource: fx.source,
+      fxAsOf: fx.asOf,
+      bookingTotal: booking.totalAmount,
+      bookingCurrency: booking.currency,
+    },
   });
 
   return {
