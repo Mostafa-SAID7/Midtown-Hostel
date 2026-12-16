@@ -33,12 +33,57 @@ npm run test:integration
 CI runs both layers: the `validate` job starts a `postgres:16` service container, applies
 the migrations to it, and then runs the integration tests against it.
 
+## Component tests - part of `npm test`
+
+`tests/components/booking-form.test.tsx` renders the real booking page with React Testing
+Library over jsdom, with `fetch` stubbed:
+
+- the page asks `/api/v1/availability` with the searched dates and shows the room, the
+  stay total and the nightly rate
+- opening the page does not create a reservation (no call to `/api/v1/bookings`)
+- choosing a room reveals the guest form, whose name and email fields are required
+- the reservations screen asks for a cancellation token
+
+## Browser journeys - `npm run test:e2e`
+
+Playwright, driven by the system Chrome (`channel: 'chrome'`, no browser download), against
+an already-running app:
+
+```bash
+npm run build
+PLAYWRIGHT_BASE_URL=http://localhost:4173 npm run test:e2e
+```
+
+`tests/e2e/journey.spec.ts` covers the booking page quoting availability through choosing a
+room to the guest form, the reservations screen's lookup and token fields, and a layout
+assertion that the card price stays on one line and the Reserve button stays inside the
+card. Setting `E2E_ALLOW_WRITE=1` additionally submits a reservation, so it is off by
+default: the journey should not write rows into whatever database the app is pointed at.
+
+## Auth and role checks through the API - `npm run test:api`
+
+`tests/api/auth.test.ts` needs no Firebase credentials, because it asserts what the API does
+for callers who have none:
+
+```bash
+API_BASE_URL=https://midtown-hostel-3.vercel.app npm run test:api
+```
+
+- every admin endpoint answers 401 without a token
+- a malformed bearer token, and an unsigned `alg: none` token with `email_verified: true`,
+  are refused rather than trusted
+- write endpoints (rooms, media, refunds) stay closed to anonymous callers
+- the public API still answers, and lookup and cancellation do not succeed with unknown
+  details or an invalid token
+
 ## Not covered yet
 
-- Frontend component tests (booking form validation, RTL/locale rendering, admin gating).
-- Playwright journeys: search -> availability -> booking -> lookup/cancellation, and the
-  admin workflow.
-- Firebase token verification against the emulator, and role-permission checks through the
-  HTTP API (the current coverage is at the service layer).
+- Admin-side component tests: the dashboard needs a signed-in Firebase session, so its gate
+  is covered by the API auth tests rather than by rendering it.
+- RTL/locale rendering of the booking flow.
+- A full journey that completes a booking and cancels it with its token, and the admin
+  workflow, both of which need a seeded database the test run is allowed to write to.
+- Firebase ID token verification against the emulator (the API tests cover the refusal
+  paths, not a valid sign-in).
 
 These are tracked in issue #10.
