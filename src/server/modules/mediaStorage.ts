@@ -1,4 +1,4 @@
-import { GetObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import { GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 
 /**
  * Site images live in Neon object storage (S3-compatible), not in the repo.
@@ -53,5 +53,28 @@ export async function getStoredObject(key: string): Promise<StoredObject | null>
     if (name === 'NoSuchKey' || name === 'NotFound') return null;
     console.error('Object storage read failed:', error);
     return null;
+  }
+}
+
+/**
+ * Writes an uploaded image into object storage. Returns false when storage is not
+ * configured, so the caller decides what to do instead of silently dropping the file.
+ */
+export async function putStoredObject(key: string, body: Buffer, contentType: string): Promise<boolean> {
+  if (!storageConfigured) return false;
+  try {
+    await getClient().send(
+      new PutObjectCommand({
+        Bucket: bucket,
+        Key: key,
+        Body: body,
+        ContentType: contentType,
+        CacheControl: 'public, max-age=31536000, immutable',
+      }),
+    );
+    return true;
+  } catch (error) {
+    console.error('Object storage write failed:', error);
+    return false;
   }
 }

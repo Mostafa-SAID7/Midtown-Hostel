@@ -38,6 +38,8 @@ import { ACTIVE_BOOKING_STATUSES } from '../modules/pricingEngine.ts';
 import { assignPhysicalRoomToBooking } from '../modules/bookingService.ts';
 import { BLOCKED_HOUSEKEEPING_STATUSES, BLOCKED_ROOM_STATUSES } from '../modules/inventory.ts';
 import { channelManagerAdapter, getPaymentProvider } from '../modules/paymentAndChannelAdapters.ts';
+import { putStoredObject } from '../modules/mediaStorage.ts';
+import { IMAGE_EXTENSIONS, declaredTypeMatchesContent, sniffImageType } from '../modules/imageValidation.ts';
 
 export const adminRouter = Router();
 
@@ -51,22 +53,9 @@ function ensureUploadsDir() {
 
 const ALLOWED_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const upload = multer({
-  storage: multer.diskStorage({
-    destination: (_req, _file, cb) => {
-      ensureUploadsDir();
-      cb(null, UPLOADS_DIR);
-    },
-    filename: (_req, file, cb) => {
-      const ext =
-        file.mimetype === 'image/png'
-          ? '.png'
-          : file.mimetype === 'image/webp'
-            ? '.webp'
-            : '.jpg';
-      const safeName = `${Date.now()}-${crypto.randomBytes(6).toString('hex')}${ext}`;
-      cb(null, safeName);
-    },
-  }),
+  // Memory storage on purpose: the bytes are checked before anything is persisted, and
+  // production writes them to object storage rather than the container's disk.
+  storage: multer.memoryStorage(),
   limits: { fileSize: 5 * 1024 * 1024 },
   fileFilter: (_req, file, cb) => {
     if (!ALLOWED_MIME_TYPES.has(file.mimetype)) {
@@ -76,6 +65,14 @@ const upload = multer({
     cb(null, true);
   },
 });
+
+/** Local development only: production must not depend on the container's filesystem. */
+function writeUploadToLocalDisk(fileName: string, body: Buffer): string {
+  ensureUploadsDir();
+  const target = path.join(UPLOADS_DIR, fileName);
+  fs.writeFileSync(target, body);
+  return target;
+}
 
 function sanitizeCsvCell(val: unknown): string {
   const s = String(val ?? '');
@@ -1215,10 +1212,28 @@ adminRouter.post(
         return;
       }
 
-      const resolvedPath = path.resolve(req.file.path);
-      if (!resolvedPath.startsWith(UPLOADS_DIR + path.sep)) {
-        res.status(400).json({ error: 'Invalid upload destination.' });
+      // The declared Content-Type is only a hint; the decision comes from the bytes.
+      const sniffed = sniffImageType(req.file.buffer);
+      if (!sniffed || !declaredTypeMatchesContent(req.file.mimetype, sniffed)) {
+        res.status(400).json({
+          error: 'File content is not a valid JPEG, PNG or WebP image.',
+          declaredType: req.file.mimetype,
+          detectedType: sniffed,
+        });
         return;
+      }
+
+      const fileName = `${Date.now()}-${crypto.randomBytes(6).toString('hex')}${IMAGE_EXTENSIONS[sniffed]}`;
+      const storageKey = `site/${fileName}`;
+      const stored = await putStoredObject(storageKey, req.file.buffer, sniffed);
+      if (!stored) {
+        if (process.env['NODE_ENV'] === 'production') {
+          // Refuse instead of writing to a filesystem that does not survive the deploy.
+          res.status(503).json({ error: 'Image storage is not configured.' });
+          return;
+        }
+        // Local development only.
+        writeUploadToLocalDisk(fileName, req.file.buffer);
       }
 
       const [hotel] = await db.select().from(hotels).limit(1);
@@ -1234,19 +1249,18 @@ adminRouter.post(
       });
       const parsed = bodySchema.safeParse(req.body);
       if (!parsed.success) {
-        fs.unlinkSync(resolvedPath);
         res.status(400).json({ error: 'Invalid media metadata', details: parsed.error.flatten() });
         return;
       }
 
-      const storagePath = `/uploads/${req.file.filename}`;
+      const storagePath = `/uploads/${fileName}`;
       const [asset] = await db
         .insert(mediaAssets)
         .values({
           hotelId: hotel.id,
           fileName: req.file.originalname,
           storagePath,
-          mimeType: req.file.mimetype,
+          mimeType: sniffed,
           sizeBytes: req.file.size,
           category: parsed.data.category,
           altEn: parsed.data.altEn,
