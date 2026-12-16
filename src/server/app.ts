@@ -6,6 +6,7 @@ import express from 'express';
 import rateLimit from 'express-rate-limit';
 import helmet from 'helmet';
 import { getStoredObject } from './modules/mediaStorage.ts';
+import { handleXPayWebhook, startXPayCheckout } from './modules/xpayWebhook.ts';
 import { publicRouter } from './routes/publicRoutes.ts';
 import { adminRouter } from './routes/adminRoutes.ts';
 
@@ -65,6 +66,11 @@ export function createApp() {
     next();
   });
 
+  // The XPay webhook verifies an HMAC over the exact bytes XPay sent, so this path keeps
+  // the raw buffer and is mounted before the JSON parser. Express marks the body as read,
+  // so express.json() below leaves these requests alone.
+  app.use('/api/v1/payments/webhook', express.raw({ type: '*/*', limit: '1mb' }));
+
   app.use(express.json({ limit: '1mb' }));
   app.use(express.urlencoded({ extended: false, limit: '1mb' }));
 
@@ -120,6 +126,34 @@ export function createApp() {
   // Mount versioned API routes
   app.use('/api/v1', publicRouter);
   app.use('/api/v1/admin', adminRouter);
+
+  // XPay: the callback is authenticated by its signature, not by a session.
+  app.post('/api/v1/payments/webhook/xpay', async (req, res) => {
+    try {
+      const raw = Buffer.isBuffer(req.body) ? req.body.toString('utf8') : '';
+      const outcome = await handleXPayWebhook({ headers: req.headers, rawBody: raw });
+      res.status(outcome.status).json(outcome.body);
+    } catch (error) {
+      console.error('XPay webhook error:', error);
+      res.status(500).json({ error: 'webhook_processing_failed' });
+    }
+  });
+
+  // Opening a hosted checkout for an existing reservation.
+  app.post('/api/v1/payments/checkout', async (req, res) => {
+    try {
+      const body = (req.body ?? {}) as { bookingReference?: string; email?: string; returnUrl?: string };
+      const outcome = await startXPayCheckout({
+        bookingReference: String(body.bookingReference ?? ''),
+        email: String(body.email ?? ''),
+        returnUrl: String(body.returnUrl ?? 'https://midtown-hostel-3.vercel.app/booking-confirmed'),
+      });
+      res.status(outcome.status).json(outcome.body);
+    } catch (error) {
+      console.error('Checkout error:', error);
+      res.status(500).json({ error: 'checkout_failed' });
+    }
+  });
 
   // Anything under /api that no route matched answers as JSON, never as the SPA shell.
   app.use('/api', (_req, res) => {
