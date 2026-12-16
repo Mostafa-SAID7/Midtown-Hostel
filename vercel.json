@@ -14,6 +14,14 @@
     {
       "source": "/api/(.*)",
       "destination": "/api/[...path]"
+    },
+    {
+      "source": "/livez",
+      "destination": "/api/livez"
+    },
+    {
+      "source": "/readyz",
+      "destination": "/api/readyz"
     }
   ]
 }
