@@ -8,6 +8,10 @@
   },
   "rewrites": [
     {
+      "source": "/uploads/(.*)",
+      "destination": "/api/uploads/$1"
+    },
+    {
       "source": "/api/(.*)",
       "destination": "/api/[...path]"
     }

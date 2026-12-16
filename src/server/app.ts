@@ -5,6 +5,7 @@ import cors from 'cors';
 import express from 'express';
 import rateLimit from 'express-rate-limit';
 import helmet from 'helmet';
+import { getStoredObject } from './modules/mediaStorage.ts';
 import { publicRouter } from './routes/publicRoutes.ts';
 import { adminRouter } from './routes/adminRoutes.ts';
 
@@ -75,6 +76,34 @@ export function createApp() {
     legacyHeaders: false,
   });
   app.use('/api', apiLimiter);
+
+  // Site images are served from object storage when it is configured, with a year-long
+  // cache header, because the bucket is private and cannot be made public. This runs
+  // before the static mount so it wins in production and in a local checkout that still
+  // has the files on disk. Both paths exist because vercel.json rewrites /uploads/* to
+  // /api/uploads/* for the function, while a local server hits /uploads/* directly.
+  const serveStoredImage: express.RequestHandler = async (req, res, next) => {
+    const file = path.basename(String(req.params['file'] || ''));
+    if (!file || file.includes('..')) {
+      next();
+      return;
+    }
+    const object = await getStoredObject(`site/${file}`);
+    if (!object) {
+      next();
+      return;
+    }
+    res.setHeader('Content-Type', object.contentType);
+    res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    if (object.contentLength) res.setHeader('Content-Length', String(object.contentLength));
+    object.body.on('error', (err) => {
+      console.error('Streaming stored image failed:', err);
+      res.destroy(err as Error);
+    });
+    object.body.pipe(res);
+  };
+  app.get('/api/uploads/site/:file', serveStoredImage);
+  app.get('/uploads/site/:file', serveStoredImage);
 
   // Uploaded media lives on disk locally. A serverless function has a read-only
   // filesystem, so this is best-effort there and never a reason to fail a request.
