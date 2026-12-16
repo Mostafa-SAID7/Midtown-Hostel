@@ -100,7 +100,10 @@ async function startServer() {
     res.setHeader('X-Correlation-ID', correlationId);
     res.on('finish', () => {
       const durationMs = Number(process.hrtime.bigint() - startedAt) / 1_000_000;
-      const routeKey = `${req.method} ${req.path}`;
+      const routeLabel = req.route?.path
+        ? `${req.baseUrl}${req.route.path}`
+        : req.baseUrl || 'unmatched';
+      const routeKey = `${req.method} ${routeLabel}`;
       const current = requestMetrics.get(routeKey) ?? { count: 0, clientErrors: 0, serverErrors: 0, totalDurationMs: 0 };
       current.count += 1;
       current.clientErrors += res.statusCode >= 400 && res.statusCode < 500 ? 1 : 0;
@@ -113,7 +116,7 @@ async function startServer() {
         event: 'http_request',
         correlationId,
         method: req.method,
-        path: req.path,
+        route: routeLabel,
         statusCode: res.statusCode,
         durationMs: Number(durationMs.toFixed(2)),
       }));
