@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { and, asc, desc, eq } from 'drizzle-orm';
+import { and, asc, desc, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '../../db/index.ts';
 import {
@@ -27,8 +27,14 @@ import { channelManagerAdapter, getPaymentProvider } from '../modules/paymentAnd
 
 export const publicRouter = Router();
 
-publicRouter.get('/health', (_req, res) => {
-  res.json({ ok: true, service: 'new-midtown-api', version: 'v1' });
+// Readiness endpoint retained for existing monitors; /livez is process-only liveness.
+publicRouter.get('/health', async (_req, res) => {
+  try {
+    await db.execute(sql`SELECT 1`);
+    res.status(200).json({ ok: true, service: 'new-midtown-api', version: 'v1', dependencies: { postgres: 'ready' } });
+  } catch {
+    res.status(503).json({ ok: false, service: 'new-midtown-api', dependencies: { postgres: 'unavailable' } });
+  }
 });
 
 publicRouter.get('/hotel', async (_req, res) => {
@@ -197,7 +203,7 @@ publicRouter.get('/availability', async (req, res) => {
     res.json(result);
   } catch (err: unknown) {
     const code = err instanceof Error ? err.message : '';
-    if (code === 'CHECKOUT_BEFORE_CHECKIN' || code === 'INVALID_DATES') {
+    if (code === 'CHECKOUT_BEFORE_CHECKIN' || code === 'INVALID_DATES' || code === 'INVALID_GUEST_COUNTS') {
       res.status(400).json({ error: 'Check-out date must be after check-in date.' });
       return;
     }
@@ -247,6 +253,8 @@ publicRouter.post('/bookings', async (req, res) => {
     if (
       code === 'CONCURRENT_AVAILABILITY_EXHAUSTED' ||
       code === 'INSUFFICIENT_AVAILABILITY' ||
+      code === 'IDEMPOTENCY_KEY_REUSED' ||
+      code === 'PROMOTION_INVALID' ||
       code.startsWith('Closed') ||
       code.startsWith('Minimum') ||
       code.startsWith('Max')
@@ -254,7 +262,7 @@ publicRouter.post('/bookings', async (req, res) => {
       res.status(409).json({ error: code });
       return;
     }
-    if (code === 'CHECKOUT_BEFORE_CHECKIN' || code === 'INVALID_DATES' || code === 'ROOM_TYPE_NOT_FOUND') {
+    if (code === 'CHECKOUT_BEFORE_CHECKIN' || code === 'INVALID_DATES' || code === 'INVALID_GUEST_COUNTS' || code === 'ROOM_TYPE_NOT_FOUND') {
       res.status(400).json({ error: code });
       return;
     }
@@ -341,24 +349,34 @@ publicRouter.post('/bookings/cancel', async (req, res) => {
       res.status(404).json({ error: 'Reservation not found.' });
       return;
     }
-    if (b.status === 'cancelled' || b.status === 'checked_out') {
-      res.status(400).json({ error: `Cannot cancel booking with status '${b.status}'.` });
+    if (b.status === 'cancelled' || b.status === 'checked_out' || b.status === 'checked_in') {
+      res.status(409).json({ error: 'This reservation is not eligible for online cancellation.' });
+      return;
+    }
+    if (b.paymentStatus === 'paid' || b.paymentStatus === 'partially_paid') {
+      res.status(409).json({ error: 'A refund workflow is required before this paid reservation can be cancelled.' });
       return;
     }
 
-    const [updated] = await db
-      .update(bookings)
-      .set({ status: 'cancelled', updatedAt: new Date() })
-      .where(eq(bookings.id, b.id))
-      .returning();
-
-    await db.insert(bookingStatusHistory).values({
-      bookingId: b.id,
-      fromStatus: b.status,
-      toStatus: 'cancelled',
-      reason: parsed.data.reason || 'Cancelled by guest online',
+    const updated = await db.transaction(async (tx) => {
+      const [changed] = await tx.update(bookings)
+        .set({ status: 'cancelled', updatedAt: new Date() })
+        .where(and(eq(bookings.id, b.id), eq(bookings.status, b.status)))
+        .returning();
+      if (!changed) return null;
+      await tx.insert(bookingStatusHistory).values({
+        bookingId: b.id,
+        fromStatus: b.status,
+        toStatus: 'cancelled',
+        reason: parsed.data.reason || 'Cancelled by guest online',
+      });
+      return changed;
     });
 
+    if (!updated) {
+      res.status(409).json({ error: 'Reservation status changed; refresh and try again.' });
+      return;
+    }
     res.json({ booking: updated });
   } catch (err) {
     console.error('Booking cancel error:', err);
