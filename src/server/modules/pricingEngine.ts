@@ -167,7 +167,6 @@ export async function calculateAvailabilityAndPricing(
       .where(and(eq(promotions.code, code), eq(promotions.isActive, true)))
       .limit(1);
     if (promo) {
-      const today = new Date();
       const lastStayNight = stayDates[stayDates.length - 1];
       // Promotion dates describe eligible stay nights; checkout is exclusive.
       const validFromOk = !promo.validFrom || input.checkInDate >= promo.validFrom;
@@ -183,7 +182,6 @@ export async function calculateAvailabilityAndPricing(
       }
     } else {
       throw new Error('PROMOTION_INVALID');
-    }
     }
   }
 
