@@ -109,10 +109,24 @@ export async function createReservation(input: CreateBookingInput) {
     const [rt] = await tx
       .select()
       .from(roomTypes)
-      .where(and(eq(roomTypes.id, input.roomTypeId), eq(roomTypes.isActive, true)))
+      .where(and(
+        eq(roomTypes.id, input.roomTypeId),
+        eq(roomTypes.hotelId, hotel.id),
+        eq(roomTypes.isActive, true),
+      ))
       .limit(1);
     if (!rt) {
       throw new Error('ROOM_TYPE_NOT_FOUND');
+    }
+    const requiredGuestsPerRoom = Math.ceil((input.adults + input.children) / input.roomsCount);
+    const requiredAdultsPerRoom = Math.ceil(input.adults / input.roomsCount);
+    const requiredChildrenPerRoom = Math.ceil(input.children / input.roomsCount);
+    if (
+      rt.maxGuests < requiredGuestsPerRoom ||
+      rt.maxAdults < requiredAdultsPerRoom ||
+      rt.maxChildren < requiredChildrenPerRoom
+    ) {
+      throw new Error('ROOM_CAPACITY_EXCEEDED');
     }
 
     const usableRooms = await tx
@@ -120,6 +134,7 @@ export async function createReservation(input: CreateBookingInput) {
       .from(rooms)
       .where(
         and(
+          eq(rooms.hotelId, hotel.id),
           eq(rooms.roomTypeId, input.roomTypeId),
           eq(rooms.status, 'available'),
           eq(rooms.housekeepingStatus, 'clean'),
@@ -223,7 +238,7 @@ export async function createReservation(input: CreateBookingInput) {
       })
       .returning();
 
-    const perRoomCapacity = Math.ceil((input.adults + input.children) / input.roomsCount);
+    const perRoomCapacity = requiredGuestsPerRoom;
     for (let i = 0; i < input.roomsCount; i++) {
       const assignedRoom = allocatablePhysicalRooms[i];
       await tx.insert(bookingRooms).values({
