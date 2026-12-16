@@ -13,6 +13,7 @@ import { adminRouter } from './src/server/routes/adminRoutes.ts';
 
 const PORT = Number(process.env['PORT'] || 3000);
 const isProduction = process.env['NODE_ENV'] === 'production';
+const paymentCheckoutOrigin = process.env['PAYMENT_CHECKOUT_ORIGIN'];
 const allowedOrigins = new Set(
   (process.env['CORS_ORIGINS'] || process.env['CORS_ORIGIN'] || process.env['APP_URL'] || '')
     .split(',')
@@ -44,13 +45,13 @@ async function startServer() {
         baseUri: ["'self'"],
         objectSrc: ["'none'"],
         frameAncestors: ["'none'"],
-        formAction: ["'self'", 'https://checkout.xpay.com'],
+        formAction: ["'self'", ...(paymentCheckoutOrigin ? [paymentCheckoutOrigin] : [])],
         scriptSrc: ["'self'", "'unsafe-inline'", 'https://www.gstatic.com', 'https://www.googleapis.com'],
         styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
         fontSrc: ["'self'", 'data:', 'https://fonts.gstatic.com'],
         imgSrc: ["'self'", 'data:', 'blob:', 'https:'],
         connectSrc: ["'self'", 'https://identitytoolkit.googleapis.com', 'https://securetoken.googleapis.com', 'https://www.googleapis.com', 'https://firestore.googleapis.com', 'https://*.googleapis.com'],
-        frameSrc: ["'self'", 'https://*.firebaseapp.com', 'https://accounts.google.com', 'https://checkout.xpay.com'],
+        frameSrc: ["'self'", 'https://*.firebaseapp.com', 'https://accounts.google.com', ...(paymentCheckoutOrigin ? [paymentCheckoutOrigin] : [])],
         upgradeInsecureRequests: [],
       },
     } : false,
