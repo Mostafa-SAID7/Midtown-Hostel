@@ -1,4 +1,4 @@
-import { addDays, differenceInCalendarDays, format, isAfter, isBefore, parseISO } from 'date-fns';
+import { addDays, differenceInCalendarDays, format, parseISO } from 'date-fns';
 import { and, eq, gt, inArray, lt, sql } from 'drizzle-orm';
 import { db } from '../../db/index.ts';
 import {
@@ -84,10 +84,19 @@ export async function calculateAvailabilityAndPricing(
   };
   options: RoomAvailabilityOption[];
 }> {
+  const datePattern = /^\\d{4}-\\d{2}-\\d{2}$/;
+  if (!datePattern.test(input.checkInDate) || !datePattern.test(input.checkOutDate)) {
+    throw new Error('INVALID_DATES');
+  }
   const start = parseISO(input.checkInDate);
   const end = parseISO(input.checkOutDate);
-  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) ||
+      format(start, 'yyyy-MM-dd') !== input.checkInDate || format(end, 'yyyy-MM-dd') !== input.checkOutDate) {
     throw new Error('INVALID_DATES');
+  }
+  if (!Number.isInteger(input.adults) || input.adults < 1 || !Number.isInteger(input.children) || input.children < 0 ||
+      !Number.isInteger(input.roomsCount) || input.roomsCount < 1) {
+    throw new Error('INVALID_GUEST_COUNTS');
   }
   const nights = differenceInCalendarDays(end, start);
   if (nights <= 0) {
@@ -159,12 +168,22 @@ export async function calculateAvailabilityAndPricing(
       .limit(1);
     if (promo) {
       const today = new Date();
-      const validFromOk = !promo.validFrom || !isBefore(today, parseISO(promo.validFrom));
-      const validToOk = !promo.validTo || !isAfter(today, parseISO(promo.validTo));
+      const lastStayNight = stayDates[stayDates.length - 1];
+      // Promotion dates describe eligible stay nights; checkout is exclusive.
+      const validFromOk = !promo.validFrom || input.checkInDate >= promo.validFrom;
+      const validToOk = !promo.validTo || lastStayNight <= promo.validTo;
       const usesOk = promo.maxUses === null || promo.currentUses < promo.maxUses;
-      if (validFromOk && validToOk && usesOk) {
+      const discountValue = Number(promo.discountValue);
+      const discountValid = Number.isFinite(discountValue) && discountValue >= 0 &&
+        (promo.discountType === 'fixed' || (promo.discountType === 'percent' && discountValue <= 100));
+      if (validFromOk && validToOk && usesOk && discountValid) {
         activePromo = promo;
+      } else {
+        throw new Error('PROMOTION_INVALID');
       }
+    } else {
+      throw new Error('PROMOTION_INVALID');
+    }
     }
   }
 
@@ -179,7 +198,7 @@ export async function calculateAvailabilityAndPricing(
     .sort((a, b) => a.displayOrder - b.displayOrder)
     .map((rt) => {
       const usableRooms = allPhysicalRooms.filter(
-        (rm) => rm.roomTypeId === rt.id && rm.status !== 'archived' && rm.status !== 'out_of_service',
+        (rm) => rm.roomTypeId === rt.id && rm.status === 'available' && rm.housekeepingStatus === 'clean',
       );
       const totalPhysicalRooms = usableRooms.length;
       const occupiedRooms = occupiedMap.get(rt.id) ?? 0;
@@ -210,8 +229,9 @@ export async function calculateAvailabilityAndPricing(
         }
       }
 
-      const capacityOk =
-        rt.maxGuests >= requiredCapacityPerRoom && rt.maxAdults >= requiredAdultsPerRoom;
+      const requiredChildrenPerRoom = Math.ceil(input.children / input.roomsCount);
+      const capacityOk = rt.maxGuests >= requiredCapacityPerRoom &&
+        rt.maxAdults >= requiredAdultsPerRoom && rt.maxChildren >= requiredChildrenPerRoom;
       if (!capacityOk && !restrictionReason) {
         restrictionReason = `Max ${rt.maxGuests} guest(s) per room`;
       }
