@@ -384,7 +384,7 @@ publicRouter.post('/bookings/cancel', async (req, res) => {
       res.status(404).json({ error: 'Reservation not found.' });
       return;
     }
-    if (b.status === 'cancelled' || b.status === 'checked_out' || b.status === 'checked_in') {
+    if (!['pending_confirmation', 'confirmed'].includes(b.status)) {
       res.status(409).json({ error: 'This reservation is not eligible for online cancellation.' });
       return;
     }
