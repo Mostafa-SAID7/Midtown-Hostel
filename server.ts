@@ -20,7 +20,7 @@ const allowedOrigins = new Set(
     .filter(Boolean),
 );
 
-type RequestMetric = { count: number; errors: number; totalDurationMs: number };
+type RequestMetric = { count: number; clientErrors: number; serverErrors: number; totalDurationMs: number };
 const requestMetrics = new Map<string, RequestMetric>();
 
 function safeCorrelationId(value: string | undefined): string {
@@ -85,9 +85,10 @@ async function startServer() {
     res.on('finish', () => {
       const durationMs = Number(process.hrtime.bigint() - startedAt) / 1_000_000;
       const routeKey = `${req.method} ${req.path}`;
-      const current = requestMetrics.get(routeKey) ?? { count: 0, errors: 0, totalDurationMs: 0 };
+      const current = requestMetrics.get(routeKey) ?? { count: 0, clientErrors: 0, serverErrors: 0, totalDurationMs: 0 };
       current.count += 1;
-      current.errors += res.statusCode >= 500 ? 1 : 0;
+      current.clientErrors += res.statusCode >= 400 && res.statusCode < 500 ? 1 : 0;
+      current.serverErrors += res.statusCode >= 500 ? 1 : 0;
       current.totalDurationMs += durationMs;
       requestMetrics.set(routeKey, current);
       // Deliberately omit query strings, request bodies, tokens, and guest fields.
@@ -129,6 +130,29 @@ async function startServer() {
     legacyHeaders: false,
     message: { error: 'Too many cancellation attempts. Try again later.' },
   }));
+
+  app.get('/internal/metrics', (req, res) => {
+    const expected = process.env['METRICS_TOKEN'];
+    const providedHeader = req.headers.authorization;
+    if (!expected || !providedHeader?.startsWith('Bearer ')) {
+      res.status(404).end();
+      return;
+    }
+    const expectedBuffer = Buffer.from(expected);
+    const providedBuffer = Buffer.from(providedHeader.slice('Bearer '.length));
+    if (expectedBuffer.length !== providedBuffer.length || !crypto.timingSafeEqual(expectedBuffer, providedBuffer)) {
+      res.status(404).end();
+      return;
+    }
+    res.json({
+      requests: [...requestMetrics.entries()].map(([route, metric]) => ({
+        route,
+        ...metric,
+        averageDurationMs: metric.count ? Number((metric.totalDurationMs / metric.count).toFixed(2)) : 0,
+      })),
+      postgresPool: { total: pool.totalCount, idle: pool.idleCount, waiting: pool.waitingCount },
+    });
+  });
 
   app.get('/livez', (_req, res) => res.status(200).json({ ok: true }));
   app.get('/readyz', async (_req, res) => {
