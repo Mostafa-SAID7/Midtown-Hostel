@@ -348,7 +348,7 @@ export function PublicWebsite({
   );
 
   return (
-    <div className="min-h-screen bg-[#FAF8F5] text-[#1A1715] dark:bg-[#12100E] dark:text-[#F4EFE8]">
+    <div className="flex min-h-screen flex-col bg-[#FAF8F5] text-[#1A1715] dark:bg-[#12100E] dark:text-[#F4EFE8]">
       {/* Strict 1-row, 3-zone Top Bar Contract */}
       <header className="sticky top-0 z-40 border-b border-stone-200/80 bg-[#FAF8F5]/95 backdrop-blur-sm dark:border-stone-800/80 dark:bg-[#12100E]/95">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-8 px-6 py-4">
@@ -538,7 +538,7 @@ export function PublicWebsite({
       </div>
 
       {/* Main Content */}
-      <main>
+      <main className="flex-1">
         {loading && !hotel ? (
           <div className="mx-auto max-w-6xl space-y-6 px-6 py-16">
             <Skeleton className="h-12 w-2/3" />

@@ -151,7 +151,7 @@ export function DataTable<T>({
   return (
     <div className="overflow-hidden rounded-xl border border-stone-200 bg-white dark:border-stone-800 dark:bg-[#1C1917]">
       <div className="overflow-x-auto">
-        <table className="w-full text-start text-xs">
+        <table className="w-full min-w-[56rem] text-start text-xs">
           <thead className="border-b border-stone-200 bg-[#FAF8F5] text-stone-600 dark:border-stone-800 dark:bg-[#12100E] dark:text-stone-400">
             <tr>
               {columns.map((col) => {
