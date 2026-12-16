@@ -274,6 +274,7 @@ publicRouter.post('/bookings', async (req, res) => {
       code === 'INSUFFICIENT_AVAILABILITY' ||
       code === 'IDEMPOTENCY_KEY_REUSED' ||
       code === 'PROMOTION_INVALID' ||
+      code === 'ROOM_CAPACITY_EXCEEDED' ||
       code.startsWith('Closed') ||
       code.startsWith('Minimum') ||
       code.startsWith('Max')
