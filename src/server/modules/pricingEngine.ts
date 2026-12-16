@@ -128,7 +128,7 @@ export async function calculateAvailabilityAndPricing(
   const overlappingRows = await db
     .select({
       roomTypeId: bookingRooms.roomTypeId,
-      bookedCount: sql<number>`count(*)::int`,
+      assignedRoomId: bookingRooms.assignedRoomId,
     })
     .from(bookingRooms)
     .innerJoin(bookings, eq(bookingRooms.bookingId, bookings.id))
@@ -139,10 +139,7 @@ export async function calculateAvailabilityAndPricing(
         lt(bookings.checkInDate, input.checkOutDate),
         gt(bookings.checkOutDate, input.checkInDate),
       ),
-    )
-    .groupBy(bookingRooms.roomTypeId);
-
-  const occupiedMap = new Map(overlappingRows.map((r) => [r.roomTypeId, r.bookedCount]));
+    );
 
   const rateRows = await db
     .select()
@@ -201,16 +198,32 @@ export async function calculateAvailabilityAndPricing(
   const options: RoomAvailabilityOption[] = activeRoomTypes
     .sort((a, b) => a.displayOrder - b.displayOrder)
     .map((rt) => {
-      const usableRooms = allPhysicalRooms.filter(
-        (rm) => rm.roomTypeId === rt.id && rm.status === 'available' && rm.housekeepingStatus === 'clean',
+      const activeRoomBookings = overlappingRows.filter((row) => row.roomTypeId === rt.id);
+      const assignedRoomIds = new Set(
+        activeRoomBookings
+          .map((row) => row.assignedRoomId)
+          .filter((id): id is number => id !== null),
       );
-      const totalPhysicalRooms = usableRooms.length;
-      const occupiedRooms = occupiedMap.get(rt.id) ?? 0;
+      const unassignedBookingCount = activeRoomBookings.filter((row) => row.assignedRoomId === null).length;
+      const serviceableRooms = allPhysicalRooms.filter((rm) =>
+        rm.roomTypeId === rt.id &&
+        rm.status !== 'archived' &&
+        rm.status !== 'out_of_service' &&
+        rm.housekeepingStatus !== 'maintenance' &&
+        rm.housekeepingStatus !== 'inspecting',
+      );
+      const sellableRooms = serviceableRooms.filter((rm) =>
+        rm.status === 'available' &&
+        rm.housekeepingStatus === 'clean' &&
+        !assignedRoomIds.has(rm.id),
+      );
+      const totalPhysicalRooms = serviceableRooms.length;
+      const occupiedRooms = Math.max(0, totalPhysicalRooms - sellableRooms.length + unassignedBookingCount);
 
       const rtRates = rateRows.filter((r) => r.roomTypeId === rt.id);
       const rateByDate = new Map(rtRates.map((r) => [r.rateDate, r]));
 
-      let minCapableInventory = Math.max(0, totalPhysicalRooms - occupiedRooms);
+      let minCapableInventory = Math.max(0, sellableRooms.length - unassignedBookingCount);
       let restrictionReason: string | null = null;
 
       // Check date-level restrictions & overrides
