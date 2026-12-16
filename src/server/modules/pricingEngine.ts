@@ -1,5 +1,5 @@
 import { addDays, differenceInCalendarDays, format, parseISO } from 'date-fns';
-import { and, eq, gt, inArray, lt, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, lt, sql } from 'drizzle-orm';
 import { db } from '../../db/index.ts';
 import {
   bookingRooms,
@@ -156,7 +156,13 @@ export async function calculateAvailabilityAndPricing(
   const activeRules = await db
     .select()
     .from(pricingRules)
-    .where(and(eq(pricingRules.hotelId, hotel.id), eq(pricingRules.isActive, true)));
+    .where(and(eq(pricingRules.hotelId, hotel.id), eq(pricingRules.isActive, true)))
+    .orderBy(asc(pricingRules.id));
+
+  // Never silently quote a rate when an active legacy rule has no defined semantics.
+  if (activeRules.some((rule) => !['seasonal', 'weekend', 'length_of_stay'].includes(rule.ruleType))) {
+    throw new Error('UNSUPPORTED_PRICING_RULE');
+  }
 
   let activePromo: typeof promotions.$inferSelect | null = null;
   if (input.promotionCode && input.promotionCode.trim()) {
