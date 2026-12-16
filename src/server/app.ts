@@ -90,6 +90,19 @@ export function createApp() {
       if (res.statusCode >= 500) metric.serverErrors += 1;
       else if (res.statusCode >= 400) metric.clientErrors += 1;
       requestMetrics.set(routeLabel, metric);
+      // One structured line per request: correlation id, method, path, status, duration.
+      console.info(
+        JSON.stringify({
+          level: res.statusCode >= 500 ? 'error' : 'info',
+          event: 'http_request',
+          correlationId,
+          method: req.method,
+          path: req.originalUrl.split('?')[0],
+          statusCode: res.statusCode,
+          durationMs: Number(durationMs.toFixed(2)),
+          route: routeLabel,
+        }),
+      );
     });
     next();
   });
