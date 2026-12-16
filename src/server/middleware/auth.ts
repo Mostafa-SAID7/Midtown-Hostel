@@ -24,110 +24,89 @@ export interface AuthRequest extends Request {
 
 async function syncAndLoadStaffUser(decoded: DecodedIdToken): Promise<AuthUserContext> {
   await ensureDatabaseSeeded();
+
   const uid = decoded.uid;
-  const email = (decoded.email ?? '').toLowerCase();
-  const fullName = typeof decoded.name === 'string' ? decoded.name : null;
-
-  const existing = await db.select().from(users).where(eq(users.uid, uid)).limit(1);
-
-  if (existing.length === 0) {
-    const ownerEmailEnv = (process.env['ADMIN_OWNER_EMAIL'] ?? '').trim().toLowerCase();
-    const superAdminRole = await db
-      .select()
-      .from(roles)
-      .where(eq(roles.slug, 'super_admin'))
-      .limit(1);
-    const receptionistRole = await db
-      .select()
-      .from(roles)
-      .where(eq(roles.slug, 'receptionist'))
-      .limit(1);
-
-    let assignedRoleId = receptionistRole[0]?.id ?? null;
-
-    if (superAdminRole[0]) {
-      if (ownerEmailEnv && email === ownerEmailEnv) {
-        assignedRoleId = superAdminRole[0].id;
-      } else {
-        const superAdminsCount = await db
-          .select({ count: sql<number>`count(*)::int` })
-          .from(users)
-          .where(eq(users.roleId, superAdminRole[0].id));
-        if ((superAdminsCount[0]?.count ?? 0) === 0) {
-          assignedRoleId = superAdminRole[0].id;
-        }
-      }
-    }
-
-    const inserted = await db
-      .insert(users)
-      .values({
-        uid,
-        email,
-        fullName,
-        roleId: assignedRoleId,
-        isActive: true,
-        lastLoginAt: new Date(),
-      })
-      .onConflictDoUpdate({
-        target: users.uid,
-        set: {
-          email,
-          fullName,
-          lastLoginAt: new Date(),
-          updatedAt: new Date(),
-        },
-      })
-      .returning();
-
-    if (inserted[0] && assignedRoleId === superAdminRole[0]?.id) {
-      await db.insert(auditLogs).values({
-        actorUserId: inserted[0].id,
-        actorEmail: email,
-        action: 'super_admin_claimed',
-        entityType: 'user',
-        entityId: String(inserted[0].id),
-        metadata: { email },
-      });
-    }
-  } else {
-    await db
-      .update(users)
-      .set({
-        email,
-        fullName: fullName ?? existing[0].fullName,
-        lastLoginAt: new Date(),
-        updatedAt: new Date(),
-      })
-      .where(eq(users.uid, uid));
+  const email = (decoded.email ?? '').trim().toLowerCase();
+  const fullName = typeof decoded.name === 'string' ? decoded.name.trim() : null;
+  if (!email || decoded.email_verified !== true) {
+    throw new Error('EMAIL_NOT_VERIFIED');
   }
 
-  const userRows = await db
-    .select({
-      id: users.id,
-      uid: users.uid,
-      email: users.email,
-      fullName: users.fullName,
-      isActive: users.isActive,
-      roleId: roles.id,
-      roleSlug: roles.slug,
-      roleNameEn: roles.nameEn,
-      roleNameAr: roles.nameAr,
-    })
-    .from(users)
+  // Serialize first-owner bootstrap. Never infer ownership from the order of first login.
+  await db.transaction(async (tx) => {
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(74190231)`);
+
+    const [existing] = await tx.select().from(users).where(eq(users.uid, uid)).limit(1);
+    if (existing) {
+      await tx.update(users).set({
+        email,
+        fullName: fullName || existing.fullName,
+        lastLoginAt: new Date(),
+        updatedAt: new Date(),
+      }).where(eq(users.uid, uid));
+      return;
+    }
+
+    const ownerEmail = (process.env['ADMIN_OWNER_EMAIL'] ?? '').trim().toLowerCase();
+    const [superAdminRole] = await tx.select().from(roles).where(eq(roles.slug, 'super_admin')).limit(1);
+    const [receptionistRole] = await tx.select().from(roles).where(eq(roles.slug, 'receptionist')).limit(1);
+
+    // Missing owner configuration is deliberately non-privileged: new users remain receptionists.
+    let assignedRoleId = receptionistRole?.id ?? null;
+    const isConfiguredOwner = Boolean(ownerEmail) && email === ownerEmail;
+    if (isConfiguredOwner) {
+      if (!superAdminRole) throw new Error('SUPER_ADMIN_ROLE_NOT_CONFIGURED');
+      const [ownerCount] = await tx.select({ count: sql<number>`count(*)::int` })
+        .from(users).where(eq(users.roleId, superAdminRole.id));
+      if ((ownerCount?.count ?? 0) > 0) {
+        throw new Error('OWNER_ALREADY_BOOTSTRAPPED');
+      }
+      assignedRoleId = superAdminRole.id;
+    }
+
+    const [created] = await tx.insert(users).values({
+      uid,
+      email,
+      fullName,
+      roleId: assignedRoleId,
+      isActive: true,
+      lastLoginAt: new Date(),
+    }).onConflictDoNothing({ target: users.uid }).returning();
+
+    // A concurrent insert for this UID is safe; the advisory lock serializes owner bootstrap.
+    if (created && isConfiguredOwner && superAdminRole) {
+      await tx.insert(auditLogs).values({
+        actorUserId: created.id,
+        actorEmail: email,
+        action: 'super_admin_bootstrapped',
+        entityType: 'user',
+        entityId: String(created.id),
+        metadata: { uid, bootstrap: 'ADMIN_OWNER_EMAIL', emailVerified: true },
+      });
+    }
+  });
+
+  const userRows = await db.select({
+    id: users.id,
+    uid: users.uid,
+    email: users.email,
+    fullName: users.fullName,
+    isActive: users.isActive,
+    roleId: roles.id,
+    roleSlug: roles.slug,
+    roleNameEn: roles.nameEn,
+    roleNameAr: roles.nameAr,
+  }).from(users)
     .leftJoin(roles, eq(users.roleId, roles.id))
     .where(eq(users.uid, uid))
     .limit(1);
 
   const u = userRows[0];
-  if (!u || !u.isActive) {
-    throw new Error('ACCOUNT_DISABLED');
-  }
+  if (!u || !u.isActive) throw new Error('ACCOUNT_DISABLED');
 
   let permCodes: string[] = [];
   if (u.roleId) {
-    const permRows = await db
-      .select({ code: permissions.code })
+    const permRows = await db.select({ code: permissions.code })
       .from(rolePermissions)
       .innerJoin(permissions, eq(rolePermissions.permissionId, permissions.id))
       .where(eq(rolePermissions.roleId, u.roleId));
@@ -165,6 +144,10 @@ export const requireAuth = async (
 
   try {
     const decoded = await adminAuth.verifyIdToken(token);
+    if (decoded.email_verified !== true || !decoded.email?.trim()) {
+      res.status(403).json({ error: 'A verified email address is required.' });
+      return;
+    }
     req.firebaseUser = decoded;
     req.staffUser = await syncAndLoadStaffUser(decoded);
     next();
@@ -172,6 +155,10 @@ export const requireAuth = async (
     const msg = err instanceof Error ? err.message : 'Invalid token';
     if (msg === 'ACCOUNT_DISABLED') {
       res.status(403).json({ error: 'Account is disabled by administrator.' });
+      return;
+    }
+    if (msg === 'OWNER_ALREADY_BOOTSTRAPPED' || msg === 'SUPER_ADMIN_ROLE_NOT_CONFIGURED') {
+      res.status(403).json({ error: 'Owner bootstrap is unavailable. Contact the configured administrator.' });
       return;
     }
     console.error('Auth verification error:', err);
