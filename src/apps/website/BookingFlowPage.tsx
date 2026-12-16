@@ -550,29 +550,32 @@ export function BookingFlowPage({
                       : 'border-stone-200 dark:border-stone-800'
                   }`}
                 >
-                  <div className="sm:col-span-5">
+                  <div className="overflow-hidden sm:col-span-5">
+                    {/* aspect-auto at sm: with h-full, an explicit 4/3 ratio plus a fixed
+                        row height used to compute a width wider than the column, so the
+                        frame spilled over the text beside it. */}
                     <ArchitecturalFrame
                       image={primaryImg}
                       title={locale === 'ar' ? opt.nameAr : opt.nameEn}
                       locale={locale}
-                      aspectClass="aspect-[4/3] sm:h-full"
+                      aspectClass="aspect-[4/3] sm:aspect-auto sm:h-full sm:w-full"
                     />
                   </div>
                   <div className="flex flex-col justify-between p-5 sm:col-span-7">
                     <div>
-                      <h3 className="font-display text-xl font-semibold text-stone-900 dark:text-stone-100">
+                      <h3 className="break-words font-display text-xl font-semibold text-stone-900 dark:text-stone-100">
                         {locale === 'ar' ? opt.nameAr : opt.nameEn}
                       </h3>
-                      <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-stone-500 dark:text-stone-400">
-                        <span className="font-mono-tabular">
+                      <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-stone-500 dark:text-stone-400">
+                        <span className="whitespace-nowrap font-mono-tabular">
                           {opt.areaSqm} {t.sqm}
                         </span>
                         <span aria-hidden="true">·</span>
-                        <span>
+                        <span className="whitespace-nowrap">
                           {t.maxGuests}: {opt.maxGuests}
                         </span>
                         <span aria-hidden="true">·</span>
-                        <span>{locale === 'ar' ? opt.bedConfigAr : opt.bedConfigEn}</span>
+                        <span className="min-w-0 break-words">{locale === 'ar' ? opt.bedConfigAr : opt.bedConfigEn}</span>
                       </div>
                       <p className="mt-3 text-sm leading-relaxed text-stone-600 dark:text-stone-400">
                         {locale === 'ar' ? opt.shortDescAr : opt.shortDescEn}
@@ -586,8 +589,8 @@ export function BookingFlowPage({
                             <p className="font-mono-tabular text-lg font-semibold text-stone-900 dark:text-stone-100">
                               {formatMoney(opt.totalAmount, opt.currency, locale)}
                             </p>
-                            <p className="font-mono-tabular text-xs text-stone-500">
-                              {formatMoney(opt.averageNightlyRate, opt.currency, locale)} / {t.perNight}
+                            <p className="whitespace-nowrap font-mono-tabular text-xs text-stone-500">
+                              {formatMoney(opt.averageNightlyRate, opt.currency, locale)} {t.perNight}
                             </p>
                           </div>
                         ) : (
@@ -646,29 +649,29 @@ export function BookingFlowPage({
                     </p>
                     {selectedOption.pricingConfigured ? (
                       <dl className="mt-3 space-y-1.5 border-t border-stone-200 pt-3 text-xs dark:border-stone-800">
-                        <div className="flex justify-between">
-                          <dt>{t.subtotal}</dt>
-                          <dd className="font-mono-tabular">
+                        <div className="flex items-baseline justify-between gap-3">
+                          <dt className="min-w-0 break-words">{t.subtotal}</dt>
+                          <dd className="shrink-0 whitespace-nowrap font-mono-tabular">
                             {formatMoney(selectedOption.subtotalAllRooms, selectedOption.currency, locale)}
                           </dd>
                         </div>
                         {selectedOption.discountAmount > 0 && (
-                          <div className="flex justify-between text-emerald-700 dark:text-emerald-400">
-                            <dt>{t.discount}</dt>
-                            <dd className="font-mono-tabular">
+                          <div className="flex items-baseline justify-between gap-3 text-emerald-700 dark:text-emerald-400">
+                            <dt className="min-w-0 break-words">{t.discount}</dt>
+                            <dd className="shrink-0 whitespace-nowrap font-mono-tabular">
                               -{formatMoney(selectedOption.discountAmount, selectedOption.currency, locale)}
                             </dd>
                           </div>
                         )}
-                        <div className="flex justify-between">
-                          <dt>{t.taxes}</dt>
-                          <dd className="font-mono-tabular">
+                        <div className="flex items-baseline justify-between gap-3">
+                          <dt className="min-w-0 break-words">{t.taxes}</dt>
+                          <dd className="shrink-0 whitespace-nowrap font-mono-tabular">
                             {formatMoney(selectedOption.taxAmount, selectedOption.currency, locale)}
                           </dd>
                         </div>
-                        <div className="flex justify-between border-t border-stone-200 pt-2 text-sm font-semibold dark:border-stone-800">
-                          <dt>{t.total}</dt>
-                          <dd className="font-mono-tabular">
+                        <div className="flex items-baseline justify-between gap-3 border-t border-stone-200 pt-2 text-sm font-semibold dark:border-stone-800">
+                          <dt className="min-w-0 break-words">{t.total}</dt>
+                          <dd className="shrink-0 whitespace-nowrap font-mono-tabular">
                             {formatMoney(selectedOption.totalAmount, selectedOption.currency, locale)}
                           </dd>
                         </div>

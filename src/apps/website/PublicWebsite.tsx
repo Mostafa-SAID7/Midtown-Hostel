@@ -295,47 +295,50 @@ export function PublicWebsite({
   const renderRoomCard = (room: RoomTypeItem) => (
     <article
       key={room.id}
-      className="flex flex-col justify-between overflow-hidden rounded-xl border border-stone-200 bg-white transition-colors hover:border-stone-300 dark:border-stone-800 dark:bg-[#1C1917] dark:hover:border-stone-700"
+      className="flex w-full min-w-0 flex-col overflow-hidden rounded-xl border border-stone-200 bg-white transition-colors hover:border-stone-300 dark:border-stone-800 dark:bg-[#1C1917] dark:hover:border-stone-700"
     >
-      <div>
+      <div className="min-w-0">
         <ArchitecturalFrame
           image={room.images?.[0] || null}
           title={locale === 'ar' ? room.nameAr : room.nameEn}
           locale={locale}
           aspectClass="aspect-[4/3]"
         />
-        <div className="p-5">
-          <h3 className="font-display text-xl font-semibold text-stone-900 dark:text-stone-100">
+        <div className="min-w-0 p-5">
+          <h3 className="line-clamp-2 break-words font-display text-lg font-semibold text-stone-900 dark:text-stone-100">
             {locale === 'ar' ? room.nameAr : room.nameEn}
           </h3>
-          <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-stone-500 dark:text-stone-400">
-            <span className="font-mono-tabular">
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-stone-500 dark:text-stone-400">
+            <span className="whitespace-nowrap font-mono-tabular">
               {room.areaSqm} {t.sqm}
             </span>
             <span aria-hidden="true">·</span>
-            <span>
+            <span className="whitespace-nowrap">
               {t.maxGuests}: {room.maxGuests}
             </span>
             <span aria-hidden="true">·</span>
-            <span>{locale === 'ar' ? room.bedConfigAr : room.bedConfigEn}</span>
+            <span className="min-w-0 break-words">{locale === 'ar' ? room.bedConfigAr : room.bedConfigEn}</span>
           </div>
-          <p className="mt-3 line-clamp-2 text-sm leading-relaxed text-stone-600 dark:text-stone-400">
+          <p className="mt-3 line-clamp-2 break-words text-sm leading-relaxed text-stone-600 dark:text-stone-400">
             {locale === 'ar' ? room.shortDescAr : room.shortDescEn}
           </p>
         </div>
       </div>
 
-      <div className="flex items-center justify-between gap-3 border-t border-stone-100 px-5 py-4 dark:border-stone-800">
-        <div className="text-xs">
+      {/* Footer: the price is one non-wrapping unit, and the actions wrap as a block
+          instead of being pushed past the card edge when the column is narrow. */}
+      <div className="mt-auto flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-stone-100 px-4 py-3 dark:border-stone-800">
+        <div className="min-w-0 text-xs">
           {room.baseRate ? (
-            <span className="font-mono-tabular text-sm font-semibold text-stone-900 dark:text-stone-100">
-              {formatMoney(room.baseRate, room.currency, locale)} / {t.perNight}
+            <span className="whitespace-nowrap font-mono-tabular text-sm font-semibold text-stone-900 dark:text-stone-100">
+              {formatMoney(room.baseRate, room.currency, locale)}
+              <span className="font-sans font-normal text-stone-500 dark:text-stone-400"> {t.perNight}</span>
             </span>
           ) : (
-            <span className="text-stone-500 dark:text-stone-400">{t.ratePendingOwner}</span>
+            <span className="block max-w-full text-stone-500 dark:text-stone-400">{t.ratePendingOwner}</span>
           )}
         </div>
-        <div className="flex items-center gap-2">
+        <div className="ml-auto flex shrink-0 items-center gap-1.5">
           <Button variant="ghost" size="sm" onClick={() => go(`/rooms/${room.slug}`)}>
             {t.viewDetails}
           </Button>
@@ -620,9 +623,9 @@ export function PublicWebsite({
                 onAction={() => setRoomFilter('all')}
               />
             ) : (
-              <StaggerGrid className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+              <StaggerGrid className="grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-3">
                 {filteredRooms.map((rm) => (
-                  <StaggerItem key={rm.id} hoverLift className="flex">
+                  <StaggerItem key={rm.id} hoverLift className="flex min-w-0">
                     {renderRoomCard(rm)}
                   </StaggerItem>
                 ))}
@@ -839,7 +842,7 @@ export function PublicWebsite({
 
                 <div className="mt-16 border-t border-stone-200 pt-12 dark:border-stone-800">
                   <h2 className="font-display text-2xl font-semibold">{t.relatedRooms}</h2>
-                  <div className="mt-6 grid grid-cols-1 gap-6 md:grid-cols-3">
+                  <div className="mt-6 grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-3">
                     {related.map(renderRoomCard)}
                   </div>
                 </div>
@@ -1166,9 +1169,9 @@ export function PublicWebsite({
                   {t.allRooms} ({rooms.length})
                 </Button>
               </EditorialReveal>
-              <StaggerGrid className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-4">
+              <StaggerGrid className="grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-4">
                 {rooms.slice(0, 4).map((rm) => (
-                  <StaggerItem key={rm.id} hoverLift className="flex">
+                  <StaggerItem key={rm.id} hoverLift className="flex min-w-0">
                     {renderRoomCard(rm)}
                   </StaggerItem>
                 ))}

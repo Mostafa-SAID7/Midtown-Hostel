@@ -1097,7 +1097,7 @@ export function AdminRatesPanel({ locale }: AdminPanelsProps) {
       key: 'date',
       header: 'Date',
       sortValue: (r) => r.rateDate,
-      render: (r) => <span className="font-mono-tabular">{r.rateDate}</span>,
+      render: (r) => <span className="whitespace-nowrap font-mono-tabular">{r.rateDate}</span>,
     },
     {
       key: 'roomType',
@@ -1109,13 +1109,13 @@ export function AdminRatesPanel({ locale }: AdminPanelsProps) {
       header: 'Nightly Rate',
       align: 'end',
       sortValue: (r) => Number(r.nightlyRate || 0),
-      render: (r) => <span className="font-mono-tabular">{r.nightlyRate ?? '—'}</span>,
+      render: (r) => <span className="whitespace-nowrap font-mono-tabular">{r.nightlyRate ?? '—'}</span>,
     },
     {
       key: 'minStay',
       header: 'Min Stay',
       align: 'end',
-      render: (r) => <span className="font-mono-tabular">{r.minStayNights ?? 1}n</span>,
+      render: (r) => <span className="whitespace-nowrap font-mono-tabular">{r.minStayNights ?? 1}n</span>,
     },
     {
       key: 'restrictions',
@@ -1144,7 +1144,7 @@ export function AdminRatesPanel({ locale }: AdminPanelsProps) {
       header: 'Discount',
       align: 'end',
       render: (p) => (
-        <span className="font-mono-tabular">
+        <span className="whitespace-nowrap font-mono-tabular">
           {p.discountValue}
           {p.discountType === 'percent' ? '%' : ' fixed'}
         </span>
@@ -1169,7 +1169,7 @@ export function AdminRatesPanel({ locale }: AdminPanelsProps) {
       header: 'Adjustment',
       align: 'end',
       render: (r) => (
-        <span className="font-mono-tabular">
+        <span className="whitespace-nowrap font-mono-tabular">
           {Number(r.adjustmentValue) >= 0 ? `+${r.adjustmentValue}` : r.adjustmentValue}
           {r.adjustmentType === 'percent' ? '%' : ' fixed'}
         </span>

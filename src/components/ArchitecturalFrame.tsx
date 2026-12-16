@@ -76,7 +76,7 @@ export function ArchitecturalFrame({
       </div>
 
       <div className="relative z-10 space-y-1">
-        <p className="font-display text-lg font-medium leading-snug text-stone-900 dark:text-stone-100">
+        <p className="line-clamp-2 break-words font-display text-lg font-medium leading-snug text-stone-900 dark:text-stone-100">
           {title}
         </p>
         <p className="text-xs leading-relaxed text-stone-600 dark:text-stone-400">
