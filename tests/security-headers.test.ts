@@ -56,3 +56,23 @@ test('the CSP forbids the dangerous defaults and names what the site needs', () 
   assert.equal(directives['frame-src'].some((host) => host.includes('accounts.google.com')), true);
   assert.equal(directives['style-src'].includes('https://fonts.googleapis.com'), true);
 });
+
+test('the edge header in vercel.json matches the policy the app enforces', async () => {
+  const { readFileSync } = await import('node:fs');
+  const config = JSON.parse(readFileSync('vercel.json', 'utf8')) as {
+    headers: { source: string; headers: { key: string; value: string }[] }[];
+  };
+  const cspHeader = config.headers
+    .flatMap((entry) => entry.headers)
+    .find((header) => header.key === 'Content-Security-Policy');
+  assert.ok(cspHeader, 'vercel.json must set a Content-Security-Policy header');
+  const fromJson = cspHeader!.value;
+  const fromModule = Object.entries(contentSecurityPolicyDirectives())
+    .map(([key, values]) => `${key} ${values.join(' ')}`)
+    .join('; ');
+  assert.equal(
+    fromJson,
+    fromModule,
+    'vercel.json serves the static site, so its CSP must match src/server/securityHeaders.ts',
+  );
+});
