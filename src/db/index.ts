@@ -13,8 +13,13 @@ export const createPool = () => {
       user: process.env['SQL_USER'],
       password: process.env['SQL_PASSWORD'],
       database: process.env['SQL_DB_NAME'],
+      port: process.env['SQL_PORT'] ? Number(process.env['SQL_PORT']) : 5432,
+      ssl: process.env['SQL_SSL'] === 'true'
+        ? { rejectUnauthorized: process.env['SQL_SSL_REJECT_UNAUTHORIZED'] !== 'false' }
+        : false,
       max: 10,
-      connectionTimeoutMillis: 15000,
+      idleTimeoutMillis: 30000,
+      connectionTimeoutMillis: 5000,
     });
 
     global._postgresPool.on('error', (err) => {
