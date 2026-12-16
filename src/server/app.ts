@@ -7,6 +7,7 @@ import type { PoolClient } from 'pg';
 import rateLimit from 'express-rate-limit';
 import helmet from 'helmet';
 import { isDatabaseConfigured, pool } from '../db/index.ts';
+import { contentSecurityPolicyDirectives, isAllowedOrigin } from './securityHeaders.ts';
 import { getStoredObject } from './modules/mediaStorage.ts';
 import { handleXPayWebhook, startXPayCheckout } from './modules/xpayWebhook.ts';
 import { publicRouter } from './routes/publicRoutes.ts';
@@ -52,34 +53,31 @@ async function readSchemaState(client: PoolClient): Promise<SchemaState> {
 export function createApp() {  const app = express();
   app.set('trust proxy', 1);
 
-  // Security headers (allow Google Fonts & Firebase Auth popups cleanly)
+  // Security headers. The CSP is enforced, not disabled: it names the hosts the site
+  // actually loads (itself, Google Fonts, Firebase Auth) and forbids the rest.
   app.use(
     helmet({
-      contentSecurityPolicy: false,
+      contentSecurityPolicy: {
+        useDefaults: false,
+        directives: contentSecurityPolicyDirectives(),
+      },
       crossOriginEmbedderPolicy: false,
       crossOriginOpenerPolicy: { policy: 'same-origin-allow-popups' },
     }),
   );
 
-  // Explicit CORS configuration (no wildcard on authenticated routes)
-  const configuredOrigin = process.env['CORS_ORIGIN'] || process.env['APP_URL'];
+  // Exact-origin CORS allow list. The site and its API share an origin in production, so
+  // cross-origin access is only for the origins named in CORS_ORIGIN / CORS_EXTRA_ORIGINS;
+  // localhost is allowed outside production for local work.
+  const corsPolicy = {
+    configuredOrigin: process.env['CORS_ORIGIN'] || process.env['APP_URL'],
+    extraOrigins: process.env['CORS_EXTRA_ORIGINS'],
+    allowLocalhost: process.env['NODE_ENV'] !== 'production',
+  };
   app.use(
     cors({
       origin: (origin, callback) => {
-        if (!origin) {
-          callback(null, true);
-          return;
-        }
-        if (configuredOrigin && origin === configuredOrigin) {
-          callback(null, true);
-          return;
-        }
-        if (
-          origin.startsWith('http://localhost:') ||
-          origin.startsWith('http://127.0.0.1:') ||
-          origin.endsWith('.run.app') ||
-          origin.endsWith('.vercel.app')
-        ) {
+        if (isAllowedOrigin(origin, corsPolicy)) {
           callback(null, true);
           return;
         }
