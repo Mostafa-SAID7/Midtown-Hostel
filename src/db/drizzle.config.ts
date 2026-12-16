@@ -23,7 +23,10 @@ export default defineConfig({
     user,
     password,
     database: sqlDbName,
-    ssl: false,
+    port: process.env['SQL_PORT'] ? Number(process.env['SQL_PORT']) : 5432,
+    ssl: process.env['SQL_SSL'] === 'true'
+      ? { rejectUnauthorized: process.env['SQL_SSL_REJECT_UNAUTHORIZED'] !== 'false' }
+      : false,
   },
   verbose: true,
 });
