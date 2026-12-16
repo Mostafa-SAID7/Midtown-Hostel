@@ -19,16 +19,30 @@ import { createCheckoutSession, isXPayConfigured, verifyWebhook } from './xpay.t
 /** Rounding tolerance in minor units, for a total that was stored as a numeric. */
 const AMOUNT_TOLERANCE_MINOR_UNITS = 1;
 
+/**
+ * XPay settles this account in EGP, so a USD booking total has to be converted before a
+ * session is opened or a charge is reconciled. The rate is configuration, not a constant
+ * in code: XPAY_EGP_PER_USD, defaulting to the researched 50.
+ */
+const CHARGE_CURRENCY = (process.env['XPAY_CHARGE_CURRENCY'] || 'EGP').toUpperCase();
+const EGP_PER_USD = Number(process.env['XPAY_EGP_PER_USD'] || '50');
+
+/** The amount this booking should cost in the charge currency, in minor units. */
+function expectedChargeMinorUnits(totalAmount: string | null, bookingCurrency: string): number | null {
+  const total = Number(totalAmount);
+  if (!Number.isFinite(total)) return null;
+  const from = (bookingCurrency || 'USD').toUpperCase();
+  if (from === CHARGE_CURRENCY) return Math.round(total * 100);
+  if (from === 'USD' && CHARGE_CURRENCY === 'EGP' && Number.isFinite(EGP_PER_USD)) {
+    return Math.round(total * EGP_PER_USD * 100);
+  }
+  // No conversion path: refuse rather than charge a wrong number.
+  return null;
+}
+
 export interface WebhookOutcome {
   status: number;
   body: Record<string, unknown>;
-}
-
-function toMinorUnits(amount: string | null): number | null {
-  if (amount === null) return null;
-  const value = Number(amount);
-  if (!Number.isFinite(value)) return null;
-  return Math.round(value * 100);
 }
 
 /**
@@ -79,8 +93,8 @@ export async function handleXPayWebhook(input: {
   const [booking] = await db.select().from(bookings).where(eq(bookings.id, bookingId)).limit(1);
   if (!booking) return { status: 404, body: { error: 'unknown_booking' } };
 
-  const expectedMinorUnits = toMinorUnits(booking.totalAmount);
-  const eventCurrency = (event.currency || booking.currency || 'USD').toUpperCase();
+  const expectedMinorUnits = expectedChargeMinorUnits(booking.totalAmount, booking.currency);
+  const eventCurrency = (event.currency || CHARGE_CURRENCY).toUpperCase();
 
   // 2. Idempotency on the provider event id: the unique index on idempotency_key is what
   // makes a replay a no-op instead of a second payment row.
@@ -126,7 +140,7 @@ export async function handleXPayWebhook(input: {
     expectedMinorUnits === null ||
     actual === null ||
     Math.abs(actual - expectedMinorUnits) > AMOUNT_TOLERANCE_MINOR_UNITS ||
-    eventCurrency !== (booking.currency || 'USD').toUpperCase()
+    eventCurrency !== CHARGE_CURRENCY
   ) {
     if (paymentRowId !== null) {
       await db
@@ -209,14 +223,14 @@ export async function startXPayCheckout(input: {
   if (booking.paymentStatus === 'paid') return { status: 409, body: { error: 'already_paid' } };
   if (booking.status === 'cancelled') return { status: 409, body: { error: 'booking_cancelled' } };
 
-  const amountMinorUnits = toMinorUnits(booking.totalAmount);
+  const amountMinorUnits = expectedChargeMinorUnits(booking.totalAmount, booking.currency);
   if (amountMinorUnits === null || amountMinorUnits < 1) {
     return { status: 409, body: { error: 'booking_has_no_total' } };
   }
 
   const session = await createCheckoutSession({
     amountMinorUnits,
-    currency: booking.currency || 'USD',
+    currency: CHARGE_CURRENCY,
     description: `New Midtown Cairo reservation ${booking.bookingReference}`,
     returnUrl: input.returnUrl,
     metadata: { bookingId: String(booking.id), bookingRef: booking.bookingReference },
@@ -233,7 +247,7 @@ export async function startXPayCheckout(input: {
     providerIntentId: session.id,
     idempotencyKey: `xpay:session:${session.id}`,
     amount: (amountMinorUnits / 100).toFixed(2),
-    currency: booking.currency || 'USD',
+    currency: CHARGE_CURRENCY,
     status: 'pending',
     metadata: { sessionId: session.id, createdFrom: 'checkout' },
   });
@@ -244,7 +258,7 @@ export async function startXPayCheckout(input: {
       sessionId: session.id,
       url: session.url,
       amountMinorUnits,
-      currency: booking.currency || 'USD',
+      currency: CHARGE_CURRENCY,
       bookingReference: booking.bookingReference,
     },
   };
