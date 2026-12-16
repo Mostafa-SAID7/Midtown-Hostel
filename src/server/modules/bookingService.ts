@@ -141,15 +141,16 @@ export async function createReservation(input: CreateBookingInput) {
         ),
       );
 
-    const occupiedCount = overlappingRoomRows.length;
-    if (usableRooms.length - occupiedCount < input.roomsCount) {
-      throw new Error('CONCURRENT_AVAILABILITY_EXHAUSTED');
-    }
-
     const assignedSet = new Set(
       overlappingRoomRows.map((r) => r.assignedRoomId).filter((id): id is number => id !== null),
     );
+    const unassignedBookingCount = overlappingRoomRows.filter((r) => r.assignedRoomId === null).length;
+    // Assigned rooms are removed from candidates; null allocations reserve capacity separately.
     const candidatePhysicalRooms = usableRooms.filter((r) => !assignedSet.has(r.id));
+    if (candidatePhysicalRooms.length - unassignedBookingCount < input.roomsCount) {
+      throw new Error('CONCURRENT_AVAILABILITY_EXHAUSTED');
+    }
+    const allocatablePhysicalRooms = candidatePhysicalRooms.slice(unassignedBookingCount);
 
     const cleanEmail = input.guest.email.trim().toLowerCase();
     const [guestRow] = await tx
@@ -224,7 +225,7 @@ export async function createReservation(input: CreateBookingInput) {
 
     const perRoomCapacity = Math.ceil((input.adults + input.children) / input.roomsCount);
     for (let i = 0; i < input.roomsCount; i++) {
-      const assignedRoom = candidatePhysicalRooms[i];
+      const assignedRoom = allocatablePhysicalRooms[i];
       await tx.insert(bookingRooms).values({
         bookingId: bookingRow.id,
         roomTypeId: rt.id,
