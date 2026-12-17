@@ -54,7 +54,11 @@ test('the room cards keep the price on one line and the actions inside the card'
   const card = page.locator('article').filter({ hasText: /room/i }).first();
   await expect(card).toBeVisible();
 
-  const priceLine = card.locator('span', { hasText: /per night/i }).first();
+  // The footer's rate line: the configured nightly price, or the owner-pending notice when
+  // no rate is configured yet (the seed leaves base_rate null on purpose, so a freshly
+  // migrated database renders the notice). Either way it must stay on one line.
+  const priceLine = card.locator('span', { hasText: /per night|rate pending/i }).first();
+  await expect(priceLine).toBeVisible();
   const box = await priceLine.boundingBox();
   const cardBox = await card.boundingBox();
   expect(box).not.toBeNull();
