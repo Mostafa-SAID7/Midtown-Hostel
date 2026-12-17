@@ -22,6 +22,10 @@ env:
   # scripts require TLS unless SQL_SSL=disable (see src/db/index.ts, scripts/db/connection.ts).
   SQL_SSL: disable
 
+# Node 22.20.0, not the 22.12.0 floor in package.json engines: the component test loads
+# jsdom, whose undici calls zlib.createZstdDecompress, and that only exists from Node 22.15.
+# On 22.12.0 that file fails to import, so the unit job would be red for that alone.
+
 jobs:
   validate:
     name: Typecheck and production build
@@ -34,7 +38,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: "22.12.0"
+          node-version: "22.20.0"
 
       - name: Set up Bun
         uses: oven-sh/setup-bun@v2
@@ -59,7 +63,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: "22.12.0"
+          node-version: "22.20.0"
 
       - name: Set up Bun
         uses: oven-sh/setup-bun@v2
@@ -97,7 +101,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: "22.12.0"
+          node-version: "22.20.0"
 
       - name: Set up Bun
         uses: oven-sh/setup-bun@v2
@@ -147,7 +151,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: "22.12.0"
+          node-version: "22.20.0"
 
       - name: Set up Bun
         uses: oven-sh/setup-bun@v2
@@ -224,7 +228,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: "22.12.0"
+          node-version: "22.20.0"
 
       - name: Set up Bun
         uses: oven-sh/setup-bun@v2
