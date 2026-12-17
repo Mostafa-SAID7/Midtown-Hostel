@@ -13,6 +13,19 @@ concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+# Every suite in package.json that can run unattended is its own job, so a red check names
+# the layer that broke instead of hiding behind one green tick. `test:integration` and
+# `test:api` skip themselves when TEST_DATABASE_URL / API_BASE_URL is missing; each job
+# sets them and then fails if a skip happened, so green always means the tests really ran.
+env:
+  # The service containers below are plaintext Postgres, and the app and its migration
+  # scripts require TLS unless SQL_SSL=disable (see src/db/index.ts, scripts/db/connection.ts).
+  SQL_SSL: disable
+
+# Node 22.20.0, not the 22.12.0 floor in package.json engines: the component test loads
+# jsdom, whose undici calls zlib.createZstdDecompress, and that only exists from Node 22.15.
+# On 22.12.0 that file fails to import, so the unit job would be red for that alone.
+
 jobs:
   validate:
     name: Typecheck and production build
@@ -25,7 +38,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: "22.12.0"
+          node-version: "22.20.0"
 
       - name: Set up Bun
         uses: oven-sh/setup-bun@v2
@@ -38,3 +51,227 @@ jobs:
 
       - name: Build frontend and production server
         run: bun run build
+
+  unit:
+    name: Unit and component tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22.20.0"
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+
+      - name: Install locked dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Unit and component tests (bun run test)
+        run: bun run test
+
+  integration:
+    name: Integration tests against Postgres
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: midtown
+          POSTGRES_PASSWORD: midtown
+          POSTGRES_DB: midtown_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      TEST_DATABASE_URL: postgres://midtown:midtown@127.0.0.1:5432/midtown_test
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22.20.0"
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+
+      - name: Install locked dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Apply migrations to the test database
+        run: DATABASE_URL="$TEST_DATABASE_URL" bun run db:migrate
+
+      - name: Integration tests (bun run test:integration)
+        run: |
+          set -o pipefail
+          bun run test:integration 2>&1 | tee integration.log
+          if grep -q "TEST_DATABASE_URL is not set" integration.log; then
+            echo "::error::the integration suite skipped itself; TEST_DATABASE_URL did not reach it"
+            exit 1
+          fi
+
+  api:
+    name: API auth tests against a running server
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: midtown
+          POSTGRES_PASSWORD: midtown
+          POSTGRES_DB: midtown_api
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      DATABASE_URL: postgres://midtown:midtown@127.0.0.1:5432/midtown_api
+      NODE_ENV: production
+      PORT: "3000"
+      API_BASE_URL: http://127.0.0.1:3000
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22.20.0"
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+
+      - name: Install locked dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Apply migrations
+        run: bun run db:migrate
+
+      - name: Build the production server
+        run: bun run build
+
+      - name: Start the production server
+        run: |
+          node dist-server/server.js > server.log 2>&1 &
+          for attempt in $(seq 1 30); do
+            if curl -fsS "$API_BASE_URL/livez" > /dev/null; then
+              echo "server answered /livez after ${attempt}s"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "::error::the server never answered /livez"
+          cat server.log
+          exit 1
+
+      - name: API tests (bun run test:api)
+        run: |
+          set -o pipefail
+          bun run test:api 2>&1 | tee api.log
+          if grep -q "API_BASE_URL is not set" api.log; then
+            echo "::error::the API suite skipped itself; API_BASE_URL did not reach it"
+            exit 1
+          fi
+
+      - name: Server log
+        if: always()
+        run: cat server.log
+
+  e2e:
+    name: Browser journeys (Playwright)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: midtown
+          POSTGRES_PASSWORD: midtown
+          POSTGRES_DB: midtown_e2e
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      DATABASE_URL: postgres://midtown:midtown@127.0.0.1:5432/midtown_e2e
+      NODE_ENV: production
+      PORT: "4173"
+      PLAYWRIGHT_BASE_URL: http://localhost:4173
+      # The built site loads its module script in CORS mode, so the server has to know its
+      # own origin or every /assets/* request is answered 403. These are the names the
+      # server reads (src/server/app.ts): CORS_ORIGIN and CORS_EXTRA_ORIGINS.
+      CORS_ORIGIN: http://localhost:4173
+      CORS_EXTRA_ORIGINS: http://localhost:4173
+      # E2E_ALLOW_WRITE stays unset: the journey must not create reservations.
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22.20.0"
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+
+      - name: Install locked dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Apply migrations
+        run: bun run db:migrate
+
+      - name: Build frontend and production server
+        run: bun run build
+
+      # playwright.config.ts runs channel: 'chrome', so this installs Google Chrome plus
+      # the system libraries it needs rather than a bundled browser.
+      - name: Install the Playwright Chrome channel
+        run: bunx playwright install --with-deps chrome
+
+      - name: Start the production server
+        run: |
+          node dist-server/server.js > server.log 2>&1 &
+          for attempt in $(seq 1 30); do
+            if curl -fsS "http://localhost:4173/livez" > /dev/null; then
+              echo "server answered /livez after ${attempt}s"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "::error::the server never answered /livez"
+          cat server.log
+          exit 1
+
+      - name: Browser journeys (bun run test:e2e)
+        run: bun run test:e2e
+
+      - name: Server log
+        if: always()
+        run: cat server.log
+
+      - name: Keep the Playwright traces
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-traces
+          path: test-results
+          retention-days: 7
