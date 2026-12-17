@@ -17,7 +17,7 @@
     "db:status": "node --import tsx scripts/db/status.ts",
     "db:baseline": "node --import tsx scripts/db/baseline.ts",
     "db:migrate:kit": "drizzle-kit migrate --config=src/db/drizzle.config.ts",
-    "test:integration": "node --import tsx --test tests/integration/*.test.ts",
+    "test:integration": "node --import tsx --test --test-concurrency=1 tests/integration/*.test.ts",
     "start:dev": "tsx server.ts",
     "test:e2e": "playwright test",
     "test:api": "node --import tsx --test tests/api/*.test.ts"

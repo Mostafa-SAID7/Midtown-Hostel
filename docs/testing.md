@@ -25,6 +25,11 @@ DATABASE_URL=$TEST_DATABASE_URL npm run db:migrate
 npm run test:integration
 ```
 
+The two files share one database and `booking-inventory.test.ts` clears every booking for
+the hotel between subtests, which cascades to payments. They therefore run one file at a time
+(`--test-concurrency=1`); in parallel the webhook file sees rows the other file has just
+deleted, and the run goes red for a reason that has nothing to do with the code under test.
+
 | file | covers |
 | --- | --- |
 | `tests/integration/booking-inventory.test.ts` | an occupied unit is never quoted; N+1 concurrent reservations against N units give exactly N reservations and no shared unit; promotion usage limits; idempotency key deduplication and reuse rejection; a closed date is refused, not quoted |
