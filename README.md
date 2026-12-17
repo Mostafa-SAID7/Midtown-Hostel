@@ -53,4 +53,4 @@ Do not run schema generation or destructive schema synchronization against produ
 - Super Admin bootstrap requires a Firebase-verified email that exactly matches `ADMIN_OWNER_EMAIL`. There is no first-user privilege fallback. The one-time bootstrap is serialized and audited.
 - Reservation lookup/cancellation currently have stricter IP-based rate limits and lookup data minimization. A one-time email verification workflow is still required before these endpoints are suitable for high-risk production use; configure a transactional email provider before enabling that capability.
 - Media upload still requires durable object storage, content-signature validation, safe image re-encoding, and malware-scanning or an approved risk-based control.
-- CI currently enforces TypeScript validation and the production build. Automated database integration, browser, accessibility, and end-to-end suites remain follow-up work.
+- CI runs typecheck and the production build, and also the unit, integration (Postgres), API and browser (Playwright) suites as separate jobs; see `docs/testing.md`.

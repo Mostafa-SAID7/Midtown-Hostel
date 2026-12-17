@@ -25,13 +25,23 @@ DATABASE_URL=$TEST_DATABASE_URL npm run db:migrate
 npm run test:integration
 ```
 
+The two files share one database and `booking-inventory.test.ts` clears every booking for
+the hotel between subtests, which cascades to payments. They therefore run one file at a time
+(`--test-concurrency=1`); in parallel the webhook file sees rows the other file has just
+deleted, and the run goes red for a reason that has nothing to do with the code under test.
+
 | file | covers |
 | --- | --- |
 | `tests/integration/booking-inventory.test.ts` | an occupied unit is never quoted; N+1 concurrent reservations against N units give exactly N reservations and no shared unit; promotion usage limits; idempotency key deduplication and reuse rejection; a closed date is refused, not quoted |
 | `tests/integration/webhook-reconcile.test.ts` | amount mismatch and wrong currency are refused and leave the booking unpaid; the exact amount settles the booking once and marks the payment captured; a replayed event is a no-op; a bad signature never reaches the database; a live-mode event is refused in test mode; `payment.failed` marks the payment failed without touching the booking |
 
-CI runs both layers: the `validate` job starts a `postgres:16` service container, applies
-the migrations to it, and then runs the integration tests against it.
+CI runs every suite in `.github/workflows/ci.yml`, one job each: `validate` (typecheck and
+production build), `unit` (`npm test`), `integration` (`postgres:16` service container,
+migrations applied, then `npm run test:integration`), `api` (production server started
+against a `postgres:16` service container, then `npm run test:api`) and `e2e` (same, plus
+the Playwright Chrome channel, then `npm run test:e2e`). The integration and API jobs fail
+if their suite reports that it skipped itself for a missing environment variable, so a
+green check always means the tests ran.
 
 ## Component tests - part of `npm test`
 
